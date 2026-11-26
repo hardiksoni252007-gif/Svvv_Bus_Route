@@ -559,6 +559,13 @@ app.get('/database', auth, admin, (req, res) => {
   });
 });
 
+app.get('/database', auth, admin, (req, res) => {
+  res.json({
+    users: db.prepare('SELECT * FROM users').all(),
+    buses: db.prepare('SELECT * FROM buses').all()
+  });
+});
+
 app.get('/healthz', (req, res) => {
   res.send('ok');
 });
