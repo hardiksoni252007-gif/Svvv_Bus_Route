@@ -101,104 +101,34 @@ function dash() {
   app.innerHTML = `<div class="top"><div><h1>🚌 Bus routes</h1><p class="mut"><span class="live"></span>Live · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
   <div>${me.role === 'admin' ? (preview ? '<span class="badge">PREVIEW</span> <button class="sec" id="pv">Exit preview</button>' : '<span class="badge">ADMIN</span> <button class="sec" id="pv">Preview as student</button>') : ''} <button class="sec" id="lo">Log out</button></div></div>
   <div class="card"><h2>Today's allotment</h2><div id="list"></div></div>
-  ${adm ? `
-<div class="card">
-  <h2>Admin Tools</h2>
-  <button onclick="window.open('/database', '_blank')">
-  📊 Database
-</button>
-</div>
-
-<div class="card">
-  <h2>Add a bus</h2>
-  <div class="edit">
-    <input id="nb" placeholder="Bus no.">
-    <input id="nr" placeholder="Route name">
-    <input id="nt" placeholder="Timing (optional)">
-    <button id="ab">Add</button>
-  </div>
-  <div class="err" id="ae"></div>
-</div>
-
-<div class="card">
-  <h2>Students</h2>
-  <div class="scroll" id="stl"></div>
-</div>
-` : ''}`
-
+  ${adm ? `<div class="card"><h2>Add a bus</h2><div class="edit"><input id="nb" placeholder="Bus no."><input id="nr" placeholder="Route name"><input id="nt" placeholder="Timing (optional)"><button id="ab">Add</button></div><div class="err" id="ae"></div></div>
+  <div class="card"><h2>Students</h2><div class="scroll" id="stl"></div></div>` : ''}`;
+  $('lo').onclick = logout;
+  if ($('pv')) $('pv').onclick = () => { preview = !preview; dash(); };
+  if (adm) $('ab').onclick = async () => {
+    try { await api('/api/buses', 'POST', { number: $('nb').value, route: $('nr').value, timing: $('nt').value }); $('nb').value = $('nr').value = $('nt').value = ''; $('ae').textContent = ''; loadBuses(); }
+    catch (e) { $('ae').textContent = e.message; }
+  };
+  const refresh = () => { loadBuses(); if (adm) loadStudents(); };
+  refresh();
+  es = new EventSource('/api/stream'); es.onmessage = refresh;
+}
+async function loadBuses() { try { buses = await api('/api/buses'); drawList(); } catch (e) { if (e.status === 401 || e.status === 402) boot(); } }
+function twoTap(btn, label, fn) {
+  btn.onclick = async () => {
+    if (btn.dataset.arm !== '1') { btn.dataset.arm = '1'; btn.textContent = 'Tap again to confirm'; setTimeout(() => { btn.dataset.arm = '0'; btn.textContent = label; }, 3000); return; }
+    btn.disabled = true;
+    try { await fn(); } catch { btn.disabled = false; btn.textContent = 'Failed, retry'; }
+  };
+}
 function drawList() {
-  const el = $('list');
-  const adm = me.role === 'admin' && !preview;
-
-  if (!el) return;
-
-  if (!buses.length) {
-    el.innerHTML = `
-      <p class="mut">
-        ${adm
-          ? 'No buses yet. Add the first one below.'
-          : 'No routes published yet. Check back soon.'}
-      </p>
-    `;
-    return;
-  }
-
+  const el = $('list'), adm = me.role === 'admin' && !preview;
+  if (!el || (adm && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
+  if (!buses.length) { el.innerHTML = `<p class="mut">${adm ? 'No buses yet. Add the first one below.' : 'No routes published yet. Check back soon.'}</p>`; return; }
   el.innerHTML = buses.map(b => adm
-    ? `<div class="row" data-id="${b.id}">
-        <div class="bno">${esc(b.number)}</div>
-        <div class="rname">
-          <div class="edit">
-            <input class="r" value="${esc(b.route)}" aria-label="Route">
-            <input class="t" value="${esc(b.timing)}" placeholder="Timing" aria-label="Timing">
-            <button class="sv">Save</button>
-            <button class="danger dl">Delete</button>
-          </div>
-        </div>
-      </div>`
-    : `<div class="row">
-        <div class="bno">${esc(b.number)}</div>
-        <div class="rname">
-          ${esc(b.route)}
-          <small>${esc(b.timing)}</small>
-        </div>
-      </div>`
-  ).join('');
-
-  if (adm) {
-    el.querySelectorAll('.row').forEach(row => {
-      const id = row.dataset.id;
-
-      row.querySelector('.sv').onclick = async function () {
-        this.disabled = true;
-
-        try {
-          await api('/api/buses/' + id, 'PUT', {
-            route: row.querySelector('.r').value,
-            timing: row.querySelector('.t').value
-          });
-
-          this.textContent = 'Saved';
-        } catch {
-          this.textContent = 'Failed';
-        }
-
-        setTimeout(() => {
-          this.disabled = false;
-          this.textContent = 'Save';
-        }, 1200);
-      };
-
-      twoTap(
-        row.querySelector('.dl'),
-        'Delete',
-        async () => {
-          await api('/api/buses/' + id, 'DELETE');
-          loadBuses();
-        }
-      );
-    });
-
-      if (adm) el.querySelectorAll('.row').forEach(row => {
+    ? `<div class="row" data-id="${b.id}"><div class="bno">${esc(b.number)}</div><div class="rname"><div class="edit"><input class="r" value="${esc(b.route)}" aria-label="Route"><input class="t" value="${esc(b.timing)}" placeholder="Timing" aria-label="Timing"><button class="sv">Save</button><button class="danger dl">Delete</button></div></div></div>`
+    : `<div class="row"><div class="bno">${esc(b.number)}</div><div class="rname">${esc(b.route)}<small>${esc(b.timing)}</small></div></div>`).join('');
+  if (adm) el.querySelectorAll('.row').forEach(row => {
     const id = row.dataset.id;
     row.querySelector('.sv').onclick = async function () {
       this.disabled = true;
@@ -209,8 +139,6 @@ function drawList() {
     twoTap(row.querySelector('.dl'), 'Delete', async () => { await api('/api/buses/' + id, 'DELETE'); loadBuses(); });
   });
 }
-  }
-}
 async function loadStudents() {
   try { students = await api('/api/students'); } catch { return; }
   const el = $('stl'); if (!el) return;
@@ -218,19 +146,6 @@ async function loadStudents() {
     `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${s.paid ? esc(s.payment_id) : '<span class="mut">unpaid</span>'}</td><td>${s.paid ? '<button class="danger rv">Revoke</button>' : ''}</td></tr>`).join('')}</table>` : '<p class="mut">No students yet.</p>';
   el.querySelectorAll('.rv').forEach(b => twoTap(b, 'Revoke', async () => { await api('/api/students/' + b.closest('tr').dataset.id + '/revoke', 'POST'); loadStudents(); }));
 }
-
-async function loadBuses() {
-  try {
-    buses = await api('/api/buses');
-    drawList();
-  } catch (e) {
-    if (e.status === 401 || e.status === 402) {
-      boot();
-    }
-  }
-}
-
-
 boot();
 </script>
 </body>

@@ -539,9 +539,11 @@ app.post(
     res.json({ ok: true });
   }
 );
-app.get('/api/admin/users', auth, admin, (req, res) => {
-  const users = db.prepare(`
-    SELECT
+
+app.get('/database', auth, admin, (req, res) => {
+  res.json({
+    users: db.prepare(`
+      SELECT
       id,
       name,
       email,
@@ -550,40 +552,10 @@ app.get('/api/admin/users', auth, admin, (req, res) => {
       payment_id,
       paid_at,
       created_at
-    FROM users
-    ORDER BY created_at DESC
-  `).all();
-
-  res.json(users);
-});
-
-app.get('/api/admin/buses', auth, admin, (req, res) => {
-  const buses = db.prepare(`
-    SELECT *
-    FROM buses
-    ORDER BY number
-  `).all();
-
-  res.json(buses);
-});
-
-app.get('/admin', auth, admin, (req, res) => {
-  res.sendFile(
-    path.join(__dirname, 'public', 'admin.html')
-  );
-});
-
-app.get('/database', auth, admin, (req, res) => {
-  res.json({
-    users: db.prepare(`
-      SELECT id,name,email,role,paid,payment_id,paid_at,created_at
       FROM users
     `).all(),
 
-    buses: db.prepare(`
-      SELECT *
-      FROM buses
-    `).all()
+    buses: db.prepare('SELECT * FROM buses').all()
   });
 });
 
