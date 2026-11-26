@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Dashboard</title>
+  <style>
+    body {
+      font-family: Arial;
+      padding: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 30px;
+    }
+
+    td, th {
+      border: 1px solid #ddd;
+      padding: 8px;
+    }
+
+    th {
+      background: #333;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Admin Dashboard</h1>
+
+<h2>Students</h2>
+<table id="users"></table>
+
+<h2>Buses</h2>
+<table id="buses"></table>
+
+<script>
+async function loadUsers() {
+  const res = await fetch('/api/admin/users');
+  const users = await res.json();
+
+  let html =
+    `<tr>
+      <th>ID</th>
+      <th>Name</th>
+      <th>Email</th>
+      <th>Role</th>
+      <th>Paid</th>
+      <th>UTR</th>
+    </tr>`;
+
+  users.forEach(u => {
+    html += `
+      <tr>
+        <td>${u.id}</td>
+        <td>${u.name}</td>
+        <td>${u.email}</td>
+        <td>${u.role}</td>
+        <td>${u.paid}</td>
+        <td>${u.payment_id || ''}</td>
+      </tr>
+    `;
+  });
+
+  document.getElementById('users').innerHTML = html;
+}
+
+async function loadBuses() {
+  const res = await fetch('/api/admin/buses');
+  const buses = await res.json();
+
+  let html =
+    `<tr>
+      <th>ID</th>
+      <th>Bus</th>
+      <th>Route</th>
+      <th>Timing</th>
+    </tr>`;
+
+  buses.forEach(b => {
+    html += `
+      <tr>
+        <td>${b.id}</td>
+        <td>${b.number}</td>
+        <td>${b.route}</td>
+        <td>${b.timing}</td>
+      </tr>
+    `;
+  });
+
+  document.getElementById('buses').innerHTML = html;
+}
+
+loadUsers();
+loadBuses();
+</script>
+
+</body>
+</html>
