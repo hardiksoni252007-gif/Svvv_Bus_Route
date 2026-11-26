@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>College Bus Routes</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b1f2a;--mut:#667085;--pri:#2457e6;--pri-tx:#fff;--bd:#e3e6ee;--ok:#117a45;--err:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#12141b;--card:#1c1f29;--tx:#eef0f6;--mut:#9aa3b5;--pri:#6b8cff;--pri-tx:#0b0e18;--bd:#2d3240;--ok:#4cc38a;--err:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px;margin-bottom:16px}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0 0 12px}p{margin:6px 0}.mut{color:var(--mut);font-size:.9rem}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:.9rem}
+input{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:11px 16px;border:0;border-radius:10px;background:var(--pri);color:var(--pri-tx);font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.danger{background:transparent;color:var(--err);border:1px solid var(--bd)}
+button:disabled{opacity:.5}.full{width:100%;margin-top:12px}
+.err{color:var(--err);font-size:.9rem;min-height:1.2em;margin-top:8px}.price{font-size:2.2rem;font-weight:800}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--bd);color:var(--mut);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd)}.row:last-child{border-bottom:0}
+.bno{min-width:72px;font-weight:800;font-size:1.1rem;color:var(--pri)}
+.rname{flex:1}.rname small{display:block;color:var(--mut)}
+.edit{display:flex;gap:8px;flex-wrap:wrap}.edit input{flex:1;min-width:120px}.scroll{overflow-x:auto}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:6px 4px;text-align:left;border-top:1px solid var(--bd)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const $ = id => document.getElementById(id), app = $('app');
+let me = null, cfg = {}, buses = [], students = [], preview = false, es = null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p, m = 'GET', b) {
+  const r = await fetch(p, { method: m, headers: b ? { 'Content-Type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'), { status: r.status });
+  return d;
+}
+async function boot() {
+  if (es) { es.close(); es = null; }
+  try { cfg = await api('/api/config'); me = await api('/api/me'); } catch { me = null; }
+  if (!me) return authView();
+  if (!me.paid && me.role !== 'admin') return payView();
+  dash();
+}
+async function logout() { try { await api('/api/logout', 'POST'); } catch {} preview = false; boot(); }
+
+/* 1. Create account / log in */
+function authView(mode = 'signup', err = '') {
+  const s = mode === 'signup';
+  app.innerHTML = `<div class="card"><h1>🚌 College Bus Routes</h1>
+  <p class="mut">${s ? 'Step 1 of 2 · Create your account, then pay a one-time ₹250.' : 'Welcome back. Log in to continue.'}</p>
+  ${s ? '<label for="nm">Full name</label><input id="nm" autocomplete="name">' : ''}
+  <label for="em">Email ID</label><input id="em" type="email" autocomplete="email">
+  <label for="pw">Password (min 8 characters)</label><input id="pw" type="password" autocomplete="${s ? 'new' : 'current'}-password">
+  <div class="err" id="er">${esc(err)}</div>
+  <button class="full" id="go">${s ? 'Create account' : 'Log in'}</button>
+  <button class="sec full" id="sw">${s ? 'I already have an account' : 'Create a new account'}</button></div>`;
+  $('go').onclick = async () => {
+    try { await api(s ? '/api/signup' : '/api/login', 'POST', { name: s ? $('nm').value : undefined, email: $('em').value, password: $('pw').value }); boot(); }
+    catch (e) { $('er').textContent = e.message; }
+  };
+  $('sw').onclick = () => authView(s ? 'login' : 'signup');
+}
+
+/* 2. Pay Rs 250 by UPI (QR) */
+function payView(err = '', open = false) {
+  const link = `upi://pay?pa=${encodeURIComponent(cfg.upi)}&pn=${encodeURIComponent(cfg.name)}&am=${cfg.amount}.00&cu=INR&tn=${encodeURIComponent('Bus app access')}`;
+  app.innerHTML = `<div class="card"><h1>One-time access fee</h1>
+  <p class="mut">Step 2 of 2 · Hello ${esc(me.name)}. Pay once to open the app.</p><div class="price">₹${cfg.amount}</div>
+  <p class="mut">Payment method</p><button class="${open ? '' : 'sec'}" id="upi">UPI</button>
+  <div id="qrbox" style="display:${open ? 'block' : 'none'}">
+    <p style="margin-top:16px"><b>1.</b> Scan this QR with any UPI app, or tap the button on your phone.</p>
+    <img src="/upi-qr.jpg" alt="UPI QR code" style="width:100%;max-width:320px;display:block;margin:10px auto;border-radius:12px;border:1px solid var(--bd)">
+    <p class="mut" style="text-align:center">UPI ID: <b>${esc(cfg.upi)}</b> · ₹${cfg.amount}</p>
+    <a href="${esc(link)}"><button class="full" type="button">Open my UPI app to pay ₹${cfg.amount}</button></a>
+    <p style="margin-top:16px"><b>2.</b> After paying, enter the 12-digit UTR / transaction reference from your UPI app.</p>
+    <label for="utr">UTR (12 digits)</label><input id="utr" inputmode="numeric" maxlength="12" placeholder="e.g. 412345678901">
+    <div class="err" id="er">${esc(err)}</div><button class="full" id="sub">I have paid ₹${cfg.amount}</button>
+    <p class="mut" style="margin-top:10px">The admin checks UTRs against the bank statement. Access is removed if a payment is not found.</p>
+  </div>
+  <button class="sec full" id="lo">Log out</button></div>`;
+  $('lo').onclick = logout;
+  $('upi').onclick = () => { $('qrbox').style.display = 'block'; $('upi').classList.remove('sec'); };
+  $('sub').onclick = async function () {
+    this.disabled = true;
+    try { await api('/api/pay/submit', 'POST', { utr: $('utr').value.trim() }); boot(); }
+    catch (e) { payView(e.message, true); }
+  };
+}
+
+/* 3. Dashboard */
+function dash() {
+  if (es) es.close();
+  const adm = me.role === 'admin' && !preview;
+  app.innerHTML = `<div class="top"><div><h1>🚌 Bus routes</h1><p class="mut"><span class="live"></span>Live · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
+  <div>${me.role === 'admin' ? (preview ? '<span class="badge">PREVIEW</span> <button class="sec" id="pv">Exit preview</button>' : '<span class="badge">ADMIN</span> <button class="sec" id="pv">Preview as student</button>') : ''} <button class="sec" id="lo">Log out</button></div></div>
+  <div class="card"><h2>Today's allotment</h2><div id="list"></div></div>
+  ${adm ? `<div class="card"><h2>Add a bus</h2><div class="edit"><input id="nb" placeholder="Bus no."><input id="nr" placeholder="Route name"><input id="nt" placeholder="Timing (optional)"><button id="ab">Add</button></div><div class="err" id="ae"></div></div>
+  <div class="card"><h2>Students</h2><div class="scroll" id="stl"></div></div>` : ''}`;
+  $('lo').onclick = logout;
+  if ($('pv')) $('pv').onclick = () => { preview = !preview; dash(); };
+  if (adm) $('ab').onclick = async () => {
+    try { await api('/api/buses', 'POST', { number: $('nb').value, route: $('nr').value, timing: $('nt').value }); $('nb').value = $('nr').value = $('nt').value = ''; $('ae').textContent = ''; loadBuses(); }
+    catch (e) { $('ae').textContent = e.message; }
+  };
+  const refresh = () => { loadBuses(); if (adm) loadStudents(); };
+  refresh();
+  es = new EventSource('/api/stream'); es.onmessage = refresh;
+}
+async function loadBuses() { try { buses = await api('/api/buses'); drawList(); } catch (e) { if (e.status === 401 || e.status === 402) boot(); } }
+function twoTap(btn, label, fn) {
+  btn.onclick = async () => {
+    if (btn.dataset.arm !== '1') { btn.dataset.arm = '1'; btn.textContent = 'Tap again to confirm'; setTimeout(() => { btn.dataset.arm = '0'; btn.textContent = label; }, 3000); return; }
+    btn.disabled = true;
+    try { await fn(); } catch { btn.disabled = false; btn.textContent = 'Failed, retry'; }
+  };
+}
+function drawList() {
+  const el = $('list'), adm = me.role === 'admin' && !preview;
+  if (!el || (adm && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
+  if (!buses.length) { el.innerHTML = `<p class="mut">${adm ? 'No buses yet. Add the first one below.' : 'No routes published yet. Check back soon.'}</p>`; return; }
+  el.innerHTML = buses.map(b => adm
+    ? `<div class="row" data-id="${b.id}"><div class="bno">${esc(b.number)}</div><div class="rname"><div class="edit"><input class="r" value="${esc(b.route)}" aria-label="Route"><input class="t" value="${esc(b.timing)}" placeholder="Timing" aria-label="Timing"><button class="sv">Save</button><button class="danger dl">Delete</button></div></div></div>`
+    : `<div class="row"><div class="bno">${esc(b.number)}</div><div class="rname">${esc(b.route)}<small>${esc(b.timing)}</small></div></div>`).join('');
+  if (adm) el.querySelectorAll('.row').forEach(row => {
+    const id = row.dataset.id;
+    row.querySelector('.sv').onclick = async function () {
+      this.disabled = true;
+      try { await api('/api/buses/' + id, 'PUT', { route: row.querySelector('.r').value, timing: row.querySelector('.t').value }); this.textContent = 'Saved'; }
+      catch { this.textContent = 'Failed'; }
+      setTimeout(() => { this.disabled = false; this.textContent = 'Save'; }, 1200);
+    };
+    twoTap(row.querySelector('.dl'), 'Delete', async () => { await api('/api/buses/' + id, 'DELETE'); loadBuses(); });
+  });
+}
+async function loadStudents() {
+  try { students = await api('/api/students'); } catch { return; }
+  const el = $('stl'); if (!el) return;
+  el.innerHTML = students.length ? `<table><tr><th>Name</th><th>Email</th><th>Payment ID</th><th></th></tr>${students.map(s =>
+    `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${s.paid ? esc(s.payment_id) : '<span class="mut">unpaid</span>'}</td><td>${s.paid ? '<button class="danger rv">Revoke</button>' : ''}</td></tr>`).join('')}</table>` : '<p class="mut">No students yet.</p>';
+  el.querySelectorAll('.rv').forEach(b => twoTap(b, 'Revoke', async () => { await api('/api/students/' + b.closest('tr').dataset.id + '/revoke', 'POST'); loadStudents(); }));
+}
+boot();
+</script>
+</body>
+</html>

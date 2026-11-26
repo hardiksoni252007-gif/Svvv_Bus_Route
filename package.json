@@ -1,0 +1,24 @@
+{
+  "name": "college-bus-routes",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "description": "Students create an account (email + password), pay Rs 250 once by UPI (QR code), enter the 12-digit UTR, and then see the bus list. Only ONE admin exists (ADMIN_EMAIL). The admin edits routes daily; students see changes live.",
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module"
+}
