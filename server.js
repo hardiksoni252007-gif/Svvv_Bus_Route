@@ -307,7 +307,7 @@ app.get('/api/config', (req, res) => {
   res.json({
     upi: UPI_ID,
     name: UPI_NAME,
-    amount: 250
+    amount: 50
   });
 });
 
