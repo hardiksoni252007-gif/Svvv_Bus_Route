@@ -54,7 +54,7 @@ async function logout() { try { await api('/api/logout', 'POST'); } catch {} pre
 function authView(mode = 'signup', err = '') {
   const s = mode === 'signup';
   app.innerHTML = `<div class="card"><h1>🚌 College Bus Routes</h1>
-  <p class="mut">${s ? 'Step 1 of 2 · Create your account, then pay a one-time ₹250.' : 'Welcome back. Log in to continue.'}</p>
+  <p class="mut">${s ? 'Step 1 of 2 · Create your account, then pay a one-time ₹50.' : 'Welcome back. Log in to continue.'}</p>
   ${s ? '<label for="nm">Full name</label><input id="nm" autocomplete="name">' : ''}
   <label for="em">Email ID</label><input id="em" type="email" autocomplete="email">
   <label for="pw">Password (min 8 characters)</label><input id="pw" type="password" autocomplete="${s ? 'new' : 'current'}-password">
@@ -76,7 +76,7 @@ function payView(err = '', open = false) {
   <p class="mut">Payment method</p><button class="${open ? '' : 'sec'}" id="upi">UPI</button>
   <div id="qrbox" style="display:${open ? 'block' : 'none'}">
     <p style="margin-top:16px"><b>1.</b> Scan this QR with any UPI app, or tap the button on your phone.</p>
-    <img src="/upi-qr.jpg" alt="UPI QR code" style="width:100%;max-width:320px;display:block;margin:10px auto;border-radius:12px;border:1px solid var(--bd)">
+    <img src="/upi-qr.jpeg" alt="UPI QR code" style="width:100%;max-width:320px;display:block;margin:10px auto;border-radius:12px;border:1px solid var(--bd)">
     <p class="mut" style="text-align:center">UPI ID: <b>${esc(cfg.upi)}</b> · ₹${cfg.amount}</p>
     <a href="${esc(link)}"><button class="full" type="button">Open my UPI app to pay ₹${cfg.amount}</button></a>
     <p style="margin-top:16px"><b>2.</b> After paying, enter the 12-digit UTR / transaction reference from your UPI app.</p>
