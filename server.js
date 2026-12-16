@@ -469,25 +469,32 @@ app.put(
   auth,
   admin,
   (req, res) => {
-    const b = clean({
-      number: 'x',
-      ...(req.body || {})
-    });
+    const b = clean(req.body || {});
 
-    if (!b.route) {
+    if (!b.number || !b.route) {
       return res.status(400).json({
-        error: 'Route is required'
+        error: 'Bus number and route are required'
       });
     }
 
-    db.prepare(
-      'UPDATE buses SET route=?,timing=?,updated_at=? WHERE id=?'
-    ).run(
-      b.route,
-      b.timing,
-      Date.now(),
-      req.params.id
-    );
+    try {
+      db.prepare(
+        'UPDATE buses SET number=?,route=?,timing=?,updated_at=? WHERE id=?'
+      ).run(
+        b.number,
+        b.route,
+        b.timing,
+        Date.now(),
+        req.params.id
+      );
+    } catch (error) {
+      if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        return res.status(409).json({
+          error: 'That bus number already exists'
+        });
+      }
+      throw error;
+    }
 
     push();
 

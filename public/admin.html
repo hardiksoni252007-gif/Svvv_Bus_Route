@@ -1,28 +1,22 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
   <style>
-    body {
-      font-family: Arial;
-      padding: 20px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 30px;
-    }
-
-    td, th {
-      border: 1px solid #ddd;
-      padding: 8px;
-    }
-
-    th {
-      background: #333;
-      color: white;
-    }
+    :root{color-scheme:light;--bg:#f1f5f7;--card:#fff;--tx:#172b3e;--mut:#718291;--pri:#155579;--route:#f2b632;--bd:#dce5e9;--shadow:0 18px 48px rgba(21,51,70,.09)}
+    @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a22;--card:#182630;--tx:#edf4f6;--mut:#a3b3bd;--pri:#74bed0;--route:#f2bf4b;--bd:#2c414c;--shadow:0 18px 48px rgba(0,0,0,.24)}}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;padding:40px 22px 64px;background:radial-gradient(ellipse at 12% 0,rgba(28,112,137,.12),transparent 34rem),var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    h1{max-width:1180px;margin:0 auto 28px;padding:24px 26px;border-radius:18px;color:#f5fbfc;background:linear-gradient(120deg,#102d43,#155579 70%,#1b7180);box-shadow:var(--shadow);font-size:clamp(1.7rem,4vw,2.2rem);letter-spacing:-.04em}
+    h2{max-width:1180px;margin:26px auto 12px;padding-left:12px;border-left:3px solid var(--route);font-size:1.15rem;letter-spacing:-.02em}
+    table{width:100%;max-width:1180px;margin:0 auto 30px;border-collapse:separate;border-spacing:0;overflow:hidden;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--shadow);font-size:.92rem}
+    th,td{padding:13px 15px;text-align:left;border-bottom:1px solid var(--bd)}
+    th{background:var(--pri);color:#fff;font-size:.74rem;text-transform:uppercase;letter-spacing:.07em}
+    tr:last-child td{border-bottom:0}
+    tbody tr:hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+    @media(max-width:700px){body{padding:26px 14px 40px}table{display:block;overflow-x:auto;white-space:nowrap}th,td{padding:11px 12px}}
   </style>
 </head>
 <body>
