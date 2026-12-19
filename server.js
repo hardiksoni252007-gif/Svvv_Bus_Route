@@ -20,10 +20,10 @@ const {
   MONGODB_URI,
   MONGODB_DB = 'bus_routes',
   SMTP_HOST,
-  SMTP_PORT = '587',
-  SMTP_SECURE = 'false',
+  SMTP_PORT = '465',
+  SMTP_SECURE = 'true',
   SMTP_USER,
-  SMTP_PASSWORD,
+  SMTP_PASS,
   EMAIL_FROM,
   APP_URL,
   GOOGLE_CLIENT_ID
@@ -77,7 +77,7 @@ const smtpPort = Number(SMTP_PORT);
 if (
   !SMTP_HOST ||
   !SMTP_USER ||
-  !SMTP_PASSWORD ||
+  !SMTP_PASS ||
   !Number.isInteger(smtpPort) ||
   smtpPort < 1 ||
   smtpPort > 65535
@@ -112,7 +112,7 @@ const mailer = nodemailer.createTransport({
   secure: SMTP_SECURE === 'true',
   auth: {
     user: SMTP_USER,
-    pass: SMTP_PASSWORD
+    pass: SMTP_PASS
   }
 });
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
