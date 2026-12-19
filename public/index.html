@@ -41,7 +41,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 13%,transparent)}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}tr:last-child td{border-bottom:0}td{white-space:nowrap}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.edit input{flex-basis:100%}.edit button{flex:1}td,th{padding:10px 8px}}
+@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.bno{flex:0 0 66px;min-width:66px}.edit{width:100%;min-width:0}.edit input{flex-basis:100%;min-width:0}.edit button{flex:1}td,th{padding:10px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -89,7 +89,7 @@ function dash() {
   app.classList.remove('auth-view');
   if (es) es.close();
   const adm = me.role === 'admin' && !preview;
-  app.innerHTML = `<div class="top"><div><h1>🚌 Bus routes</h1><p class="mut"><span class="live"></span>Live · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
+  app.innerHTML = `<div class="top"><div><h1>College Bus routes</h1><p class="mut"><span class="live"></span>Live · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
   <div>${me.role === 'admin' ? (preview ? '<span class="badge">PREVIEW</span> <button class="sec" id="pv">Exit preview</button>' : '<span class="badge">ADMIN</span> <button class="sec" id="pv">Preview as student</button>') : ''} <button class="sec" id="lo">Log out</button></div></div>
   <div class="card"><h2>Today's allotment</h2><div id="list"></div></div>
   ${adm ? `<div class="card"><h2>Add a bus</h2><div class="edit"><input id="nb" placeholder="Bus no."><input id="nr" placeholder="Route name"><input id="nt" placeholder="Timing (optional)"><button id="ab">Add</button></div><div class="err" id="ae"></div></div>
