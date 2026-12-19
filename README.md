@@ -1,25 +1,26 @@
 # College Bus Routes (final)
 
-Students create an account (email + password), pay Rs 250 once by UPI (QR code), enter the 12-digit UTR, and then see the bus list.
-Only ONE admin exists (ADMIN_EMAIL). The admin edits routes daily; students see changes live.
+Students create a free account (email + password) to view bus routes. Only ONE admin exists (ADMIN_EMAIL). The admin edits routes daily; students see changes live.
+MongoDB stores student accounts in the `users` collection and routes in `buses`; the admin dashboard lists all student names and emails.
 
 ## Run locally
     npm install
-    JWT_SECRET=some-long-random-text ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=your-password npm start
+
+Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run:
+
+    npm start
+
+`MONGODB_DB` is optional and defaults to `bus_routes`.
 Open http://localhost:3000 and log in with ADMIN_EMAIL / ADMIN_PASSWORD to manage buses.
 
 ## Deploy (Render example)
 1. Push this folder to GitHub.
 2. Render > New > Web Service > your repo. Build: `npm install`. Start: `npm start`.
-3. Add a Disk mounted at `/data` and set `DB_PATH=/data/data.db` (otherwise data is lost on redeploy).
-4. Set JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD (see .env.example).
+3. Set `MONGODB_URI` to your MongoDB connection string and `MONGODB_DB` to `bus_routes` (optional).
+4. Set `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the Render environment.
 5. Open the URL and log in as admin.
 
-## Payments
-Students pay to the UPI ID in the QR (public/upi-qr.jpg). To change it, replace that image and set UPI_ID / UPI_NAME.
-There is no payment gateway, so the app cannot confirm money arrived. Each UTR can be used only once; check the Students list
-against your bank/UPI statement and press Revoke on any that don't match.
-
 ## Notes
-- Back up data.db regularly. Use HTTPS (Render does this automatically).
+- Make sure your MongoDB network access rules allow connections from Render. Use HTTPS (Render does this automatically).
+- Existing records in the old SQLite database are not imported automatically.
 - No "forgot password" email yet. Passwords are stored hashed.
