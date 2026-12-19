@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>College Bus Routes</title>
+<title>Svvv-Bus-Routes</title>
+<link rel="icon" href="oip.jpg" type="image/x-icon">
 <style>
 :root{color-scheme:light;--bg:#f1f5f7;--card:#fff;--tx:#172b3e;--mut:#718291;--pri:#155579;--pri-tx:#fff;--route:#f2b632;--bd:#dce5e9;--ok:#07866b;--err:#c0394a;--shadow:0 18px 48px rgba(21,51,70,.09)}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a22;--card:#182630;--tx:#edf4f6;--mut:#a3b3bd;--pri:#74bed0;--pri-tx:#102029;--route:#f2bf4b;--bd:#2c414c;--ok:#53d0a6;--err:#ff8290;--shadow:0 18px 48px rgba(0,0,0,.24)}}
@@ -29,6 +30,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .top .live{background:#5ce0b6}
 .top button.sec{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
 .top button.sec:hover:not(:disabled){background:rgba(255,255,255,.2)}
+.auth-view .card{width:100%;max-width:440px;margin:0 auto}
 .badge{font-size:.72rem;letter-spacing:.08em;padding:5px 10px;border-radius:99px;background:rgba(242,182,50,.18);color:#ffd36c;font-weight:750;vertical-align:middle}
 .row{display:flex;gap:14px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--bd);transition:background .18s}.row:hover{background:color-mix(in srgb,var(--pri) 4%,var(--card))}.row:last-child{border-bottom:0}
 .bno{display:grid;place-items:center;min-width:66px;min-height:48px;padding:5px 10px;border-radius:12px;background:var(--route);font-weight:850;font-size:1.05rem;color:#253342;box-shadow:inset 0 -3px 0 rgba(133,87,0,.14)}
@@ -39,7 +41,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 13%,transparent)}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}tr:last-child td{border-bottom:0}td{white-space:nowrap}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:600px){.wrap{padding:24px 14px 40px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.edit input{flex-basis:100%}.edit button{flex:1}td,th{padding:10px 8px}}
+@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.edit input{flex-basis:100%}.edit button{flex:1}td,th{padding:10px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -65,8 +67,9 @@ async function logout() { try { await api('/api/logout', 'POST'); } catch {} pre
 
 /* Create account / log in */
 function authView(mode = 'signup', err = '') {
+  app.classList.add('auth-view');
   const s = mode === 'signup';
-  app.innerHTML = `<div class="card"><h1>🚌 College Bus Routes</h1>
+  app.innerHTML = `<div class="card"><h1>Svvv Bus Routes</h1>
   <p class="mut">${s ? 'Create your free account to view bus routes.' : 'Welcome back. Log in to continue.'}</p>
   ${s ? '<label for="nm">Full name</label><input id="nm" autocomplete="name">' : ''}
   <label for="em">Email ID</label><input id="em" type="email" autocomplete="email">
@@ -83,6 +86,7 @@ function authView(mode = 'signup', err = '') {
 
 /* Dashboard */
 function dash() {
+  app.classList.remove('auth-view');
   if (es) es.close();
   const adm = me.role === 'admin' && !preview;
   app.innerHTML = `<div class="top"><div><h1>🚌 Bus routes</h1><p class="mut"><span class="live"></span>Live · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>

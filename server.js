@@ -512,7 +512,7 @@ async function start() {
     );
 
     const server = app.listen(PORT, () => {
-      console.log(`Bus app running on port ${PORT}`);
+      console.log(`Svvv_bus_routes is active on port ${PORT}`);
     });
     server.on('error', error => {
       console.error('Failed to start HTTP server:', error.message);
