@@ -10,7 +10,9 @@
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a22;--card:#182630;--tx:#edf4f6;--mut:#a3b3bd;--pri:#74bed0;--pri-tx:#102029;--route:#f2bf4b;--bd:#2c414c;--ok:#53d0a6;--err:#ff8290;--shadow:0 18px 48px rgba(0,0,0,.24)}}
 *{box-sizing:border-box}
 body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 12% 0,rgba(28,112,137,.12),transparent 34rem),var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body.auth-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}
 .wrap{max-width:860px;margin:0 auto;padding:40px 22px 64px}
+.wrap.auth-view{height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px;overflow:hidden}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:26px;margin-bottom:18px;box-shadow:var(--shadow);animation:rise .35s ease both}
 h1{font-size:clamp(1.55rem,4vw,2rem);letter-spacing:-.04em;margin:0 0 5px}h2{font-size:1.12rem;letter-spacing:-.02em;margin:0 0 16px;padding-left:12px;border-left:3px solid var(--route)}p{margin:6px 0}.mut{color:var(--mut);font-size:.9rem}
 label{display:block;font-weight:650;margin:15px 0 6px;font-size:.9rem}
@@ -25,12 +27,14 @@ button.danger{background:transparent;color:var(--err);border-color:var(--bd)}
 button.danger:hover:not(:disabled){background:color-mix(in srgb,var(--err) 9%,transparent);box-shadow:none}
 button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .err{color:var(--err);font-size:.9rem;min-height:1.2em;margin-top:8px}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0 12px;color:var(--mut);font-size:.82rem}.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--bd)}
+.google-button{display:flex;justify-content:center;width:100%;min-width:0;max-width:100%;min-height:40px;overflow:hidden}.google-button iframe{max-width:100%}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;padding:22px 24px;flex-wrap:wrap;border-radius:18px;color:#f5fbfc;background:linear-gradient(120deg,#102d43,#155579 70%,#1b7180);box-shadow:var(--shadow)}
 .top .mut{color:#c4d8df}
 .top .live{background:#5ce0b6}
 .top button.sec{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
 .top button.sec:hover:not(:disabled){background:rgba(255,255,255,.2)}
-.auth-view .card{width:100%;max-width:440px;margin:0 auto}
+.auth-view .card{width:min(100%,440px);min-width:0;margin:0}
 .badge{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:5px 10px;border-radius:99px;background:rgba(242,182,50,.18);color:#ffd36c;font-size:.72rem;font-weight:750;letter-spacing:.08em;line-height:1;text-align:center;vertical-align:middle}
 .row{display:flex;gap:14px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--bd);transition:background .18s}.row:hover{background:color-mix(in srgb,var(--pri) 4%,var(--card))}.row:last-child{border-bottom:0}
 .bno{display:flex;align-items:center;justify-content:center;min-width:66px;min-height:48px;padding:5px 10px;border-radius:12px;background:var(--route);text-align:center;font-weight:850;font-size:1.05rem;color:#253342;box-shadow:inset 0 -3px 0 rgba(133,87,0,.14)}
@@ -41,7 +45,8 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 13%,transparent)}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}tr:last-child td{border-bottom:0}td{white-space:nowrap}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.bno{flex:0 0 66px;min-width:66px}.edit{width:100%;min-width:0}.edit input{flex-basis:100%;min-width:0}.edit button{flex:1}td,th{padding:10px 8px}}
+@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{padding:0}.auth-view .card{width:100%;max-width:none;min-height:100%;height:100%;border:0;border-radius:0;box-shadow:none;padding:clamp(16px,5vw,24px);display:flex;flex-direction:column;justify-content:flex-start}.auth-view h1{font-size:clamp(1.25rem,5.5vw,1.65rem);margin-bottom:2px}.auth-view p{font-size:.82rem;line-height:1.25;margin:3px 0}.auth-view label{margin:clamp(4px,1dvh,8px) 0 2px;font-size:.82rem}.auth-view input{padding:clamp(6px,1.4dvh,10px) 11px;font-size:.9rem}.auth-view .err{min-height:1em;margin-top:3px;font-size:.8rem}.auth-view .full{margin-top:6px;padding:8px 12px}.auth-view .auth-divider{margin:9px 0 7px}.auth-view .google-button{min-height:40px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.bno{flex:0 0 66px;min-width:66px}.edit{width:100%;min-width:0}.edit input{flex-basis:100%;min-width:0}.edit button{flex:1}td,th{padding:10px 8px}}
+@media(max-height:600px) and (max-width:600px){.wrap.auth-view{padding:0}.auth-view .card{padding:8px 14px}.auth-view h1{font-size:1.2rem}.auth-view label{margin:3px 0 1px}.auth-view input{padding:5px 10px}.auth-view .full{margin-top:4px;padding:6px 10px}.auth-view .auth-divider{margin:3px 0}.auth-view .google-button{min-height:28px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -49,13 +54,58 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:12px 10p
 <div class="wrap" id="app"></div>
 <script>
 const $ = id => document.getElementById(id), app = $('app');
-let me = null, buses = [], students = [], preview = false, es = null;
+let me = null, buses = [], students = [], preview = false, es = null, googleScriptLoad = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(p, m = 'GET', b) {
   const r = await fetch(p, { method: m, headers: b ? { 'Content-Type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'), { status: r.status });
   return d;
+}
+function loadGoogleIdentity() {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (!googleScriptLoad) {
+    googleScriptLoad = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Google sign-in is unavailable'));
+      document.head.appendChild(script);
+    });
+  }
+  return googleScriptLoad;
+}
+async function setupGoogleButton(signup) {
+  const mount = $('google-button');
+  if (!mount) return;
+  try {
+    const { googleClientId } = await api('/api/config');
+    await loadGoogleIdentity();
+    window.google.accounts.id.initialize({
+      client_id: googleClientId,
+      callback: async response => {
+        try {
+          await api('/api/auth/google', 'POST', { credential: response.credential });
+          boot();
+        } catch (e) {
+          $('er').textContent = e.message;
+        }
+      }
+    });
+    window.google.accounts.id.renderButton(mount, {
+      theme: 'outline',
+      size: 'large',
+      text: signup ? 'signup_with' : 'signin_with',
+      shape: 'rectangular',
+      logo_alignment: 'center',
+      width: Math.min(380, Math.floor(mount.getBoundingClientRect().width))
+    });
+  } catch (e) {
+    const status = $('google-status');
+    if (status) status.textContent = e.message;
+  }
 }
 async function boot() {
   if (es) { es.close(); es = null; }
@@ -67,25 +117,59 @@ async function logout() { try { await api('/api/logout', 'POST'); } catch {} pre
 
 /* Create account / log in */
 function authView(mode = 'signup', err = '') {
+  document.body.classList.add('auth-screen');
   app.classList.add('auth-view');
   const s = mode === 'signup';
   app.innerHTML = `<div class="card"><h1>Svvv Bus Routes</h1>
-  <p class="mut">${s ? 'Create your free account to view bus routes.' : 'Welcome back. Log in to continue.'}</p>
+  <p class="mut">${s ? 'Create an account to view bus routes.' : 'Welcome back. Log in to continue.'}</p>
   ${s ? '<label for="nm">Full name</label><input id="nm" autocomplete="name">' : ''}
-  <label for="em">Email ID</label><input id="em" type="email" autocomplete="email">
+  <label for="em">Email ID</label><input id="em" type="email" autocomplete="email" maxlength="254" required>
   <label for="pw">Password (min 8 characters)</label><input id="pw" type="password" autocomplete="${s ? 'new' : 'current'}-password">
   <div class="err" id="er">${esc(err)}</div>
   <button class="full" id="go">${s ? 'Create account' : 'Log in'}</button>
+  <div class="auth-divider">OR</div><div class="google-button" id="google-button"></div>
+  <div class="mut" id="google-status" role="status"></div>
   <button class="sec full" id="sw">${s ? 'I already have an account' : 'Create a new account'}</button></div>`;
+  setupGoogleButton(s);
   $('go').onclick = async () => {
-    try { await api(s ? '/api/signup' : '/api/login', 'POST', { name: s ? $('nm').value : undefined, email: $('em').value, password: $('pw').value }); boot(); }
-    catch (e) { $('er').textContent = e.message; }
+    if (!$('em').reportValidity()) return;
+    try {
+      const result = await api(s ? '/api/signup' : '/api/login', 'POST', { name: s ? $('nm').value : undefined, email: $('em').value, password: $('pw').value });
+      if (s) return verificationView(result.email);
+      boot();
+    } catch (e) {
+      if (e.status === 403 || (s && e.status === 503)) {
+        return verificationView($('em').value, e.message);
+      }
+      $('er').textContent = e.message;
+    }
   };
   $('sw').onclick = () => authView(s ? 'login' : 'signup');
+}
+function verificationView(email, message = '') {
+  app.classList.add('auth-view');
+  app.innerHTML = `<div class="card"><h1>Verify your email</h1>
+    <p class="mut">Open the verification link sent to <strong>${esc(email)}</strong>. The link expires in 24 hours.</p>
+    <div class="err" id="er">${esc(message)}</div>
+    <label for="verify-email">Email ID</label><input id="verify-email" type="email" autocomplete="email" maxlength="254" value="${esc(email)}" required>
+    <button class="full" id="resend">Resend verification email</button>
+    <button class="sec full" id="back-login">Back to log in</button></div>`;
+  $('resend').onclick = async () => {
+    const input = $('verify-email');
+    if (!input.reportValidity()) return;
+    try {
+      await api('/api/resend-verification', 'POST', { email: input.value });
+      $('er').textContent = 'If an unverified account exists for this email, a verification link has been sent.';
+    } catch (e) {
+      $('er').textContent = e.message;
+    }
+  };
+  $('back-login').onclick = () => authView('login');
 }
 
 /* Dashboard */
 function dash() {
+  document.body.classList.remove('auth-screen');
   app.classList.remove('auth-view');
   if (es) es.close();
   const adm = me.role === 'admin' && !preview;

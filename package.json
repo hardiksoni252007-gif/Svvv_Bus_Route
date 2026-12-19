@@ -8,16 +8,18 @@
     "dev": "nodemon server.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "dotenv": "^18.0.10",
     "express": "^4.19.2",
+    "google-auth-library": "^11.4.1",
     "jsonwebtoken": "^9.0.2",
-    "mongodb": "^6.22.0"
+    "mongodb": "^6.22.0",
+    "nodemailer": "^10.6.8"
   },
-  "description": "Students create a free account to view bus routes. One admin (ADMIN_EMAIL) manages routes, and students see changes live.",
+  "description": "Students use verified email or Google sign-in to view bus routes. One admin (ADMIN_EMAIL) manages routes, and students see changes live.",
   "keywords": [],
   "author": "",
   "license": "ISC",
