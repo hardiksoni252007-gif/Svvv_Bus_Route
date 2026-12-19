@@ -31,10 +31,10 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .top button.sec{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
 .top button.sec:hover:not(:disabled){background:rgba(255,255,255,.2)}
 .auth-view .card{width:100%;max-width:440px;margin:0 auto}
-.badge{font-size:.72rem;letter-spacing:.08em;padding:5px 10px;border-radius:99px;background:rgba(242,182,50,.18);color:#ffd36c;font-weight:750;vertical-align:middle}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:5px 10px;border-radius:99px;background:rgba(242,182,50,.18);color:#ffd36c;font-size:.72rem;font-weight:750;letter-spacing:.08em;line-height:1;text-align:center;vertical-align:middle}
 .row{display:flex;gap:14px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--bd);transition:background .18s}.row:hover{background:color-mix(in srgb,var(--pri) 4%,var(--card))}.row:last-child{border-bottom:0}
-.bno{display:grid;place-items:center;min-width:66px;min-height:48px;padding:5px 10px;border-radius:12px;background:var(--route);font-weight:850;font-size:1.05rem;color:#253342;box-shadow:inset 0 -3px 0 rgba(133,87,0,.14)}
-.bno input{width:100%;min-width:0;padding:4px 2px;border:0;border-radius:8px;background:transparent;text-align:center;color:inherit;font:inherit;font-weight:inherit;box-shadow:none}
+.bno{display:flex;align-items:center;justify-content:center;min-width:66px;min-height:48px;padding:5px 10px;border-radius:12px;background:var(--route);text-align:center;font-weight:850;font-size:1.05rem;color:#253342;box-shadow:inset 0 -3px 0 rgba(133,87,0,.14)}
+.bno input{width:100%;min-width:0;margin:0;padding:4px 2px;border:0;border-radius:8px;background:transparent;text-align:center;color:inherit;font:inherit;font-weight:inherit;line-height:1.55;box-shadow:none}
 .bno input:focus{outline:2px solid rgba(37,51,66,.45);outline-offset:2px}
 .rname{flex:1;min-width:0}.rname small{display:block;color:var(--mut);margin-top:2px}
 .edit{display:flex;gap:8px;flex-wrap:wrap}.edit input{flex:1;min-width:120px}.scroll{overflow-x:auto}
