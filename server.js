@@ -253,9 +253,32 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/me', auth, (req, res) => {
-  res.json(pub(req.user));
-});
+app.get('/api/me', asyncRoute(async (req, res) => {
+  let payload;
+  try {
+    payload = jwt.verify(
+      cookies(req).t || '',
+      JWT_SECRET
+    );
+  } catch {
+    return res.json(null);
+  }
+
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    typeof payload.id !== 'string' ||
+    !ObjectId.isValid(payload.id)
+  ) {
+    return res.json(null);
+  }
+
+  const user = await users.findOne({
+    _id: new ObjectId(payload.id)
+  });
+
+  res.json(user ? pub(user) : null);
+}));
 
 /* ---------- live updates ---------- */
 
