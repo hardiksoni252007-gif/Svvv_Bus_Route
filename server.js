@@ -46,6 +46,23 @@ function isValidEmail(email) {
   );
 }
 
+function todayISO() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function isValidDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
 if (!ADMIN_EMAIL) {
   console.error('Set ADMIN_EMAIL');
   process.exit(1);
@@ -92,6 +109,7 @@ async function verifyFirebaseIdToken(token) {
 
 let users;
 let buses;
+let settings;
 
 const app = express();
 
@@ -361,8 +379,43 @@ setInterval(
 
 /* ---------- buses ---------- */
 
+app.get('/api/allotment-dates', auth, asyncRoute(async (req, res) => {
+  const document = await settings.findOne({ _id: 'allotment_dates' });
+  res.json({
+    first: isValidDate(document?.first) ? document.first : todayISO(),
+    second: isValidDate(document?.second) ? document.second : todayISO()
+  });
+}));
+
+app.put(
+  '/api/allotment-dates',
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const { shift, date } = req.body || {};
+    if (!['first', 'second'].includes(shift) || !isValidDate(date)) {
+      return res.status(400).json({ error: 'A valid shift and date are required' });
+    }
+
+    await settings.updateOne(
+      { _id: 'allotment_dates' },
+      { $set: { [shift]: date } },
+      { upsert: true }
+    );
+    push();
+    res.json({ ok: true });
+  })
+);
+
 app.get('/api/buses', auth, asyncRoute(async (req, res) => {
-  const rows = await buses.find({}).toArray();
+  const allotmentDate = req.query.date || todayISO();
+  const shift = req.query.shift;
+  if (!isValidDate(allotmentDate) || (shift && !['first', 'second'].includes(shift))) {
+    return res.status(400).json({ error: 'Invalid allotment date' });
+  }
+  const query = { allotment_date: allotmentDate };
+  if (shift) query.shift = shift;
+  const rows = await buses.find(query).toArray();
   rows.sort((a, b) =>
     a.number.localeCompare(
       b.number,
@@ -375,7 +428,8 @@ app.get('/api/buses', auth, asyncRoute(async (req, res) => {
     id: bus._id.toString(),
     number: bus.number,
     route: bus.route,
-    timing: bus.timing,
+    shift: bus.shift === 'second' ? 'second' : 'first',
+    allotment_date: bus.allotment_date,
     updated_at: bus.updated_at
   })));
 }));
@@ -387,9 +441,8 @@ const clean = b => ({
   route: String(
     b.route || ''
   ).trim().slice(0, 200),
-  timing: String(
-    b.timing || ''
-  ).trim().slice(0, 100)
+  allotment_date: isValidDate(b.allotment_date) ? b.allotment_date : '',
+  shift: b.shift === 'second' ? 'second' : b.shift === 'first' || !b.shift ? 'first' : ''
 });
 
 app.post(
@@ -399,10 +452,9 @@ app.post(
   asyncRoute(async (req, res) => {
     const b = clean(req.body || {});
 
-    if (!b.number || !b.route) {
+    if (!b.number || !b.route || !b.shift || !b.allotment_date) {
       return res.status(400).json({
-        error:
-          'Bus number and route are required'
+        error: 'Bus number, route, allotment date, and a valid shift are required'
       });
     }
 
@@ -414,7 +466,7 @@ app.post(
     } catch (error) {
       if (error.code === 11000) {
         return res.status(409).json({
-          error: 'That bus number already exists'
+          error: 'That bus number already exists for this date'
         });
       }
       throw error;
@@ -432,9 +484,9 @@ app.put(
   asyncRoute(async (req, res) => {
     const b = clean(req.body || {});
 
-    if (!b.number || !b.route) {
+    if (!b.number || !b.route || !b.shift || !b.allotment_date) {
       return res.status(400).json({
-        error: 'Bus number and route are required'
+        error: 'Bus number, route, allotment date, and a valid shift are required'
       });
     }
 
@@ -453,7 +505,7 @@ app.put(
     } catch (error) {
       if (error.code === 11000) {
         return res.status(409).json({
-          error: 'That bus number already exists'
+          error: 'That bus number already exists for this date'
         });
       }
       throw error;
@@ -470,12 +522,17 @@ app.delete(
   auth,
   admin,
   asyncRoute(async (req, res) => {
+    const allotmentDate = req.query.date;
+    if (!isValidDate(allotmentDate)) {
+      return res.status(400).json({ error: 'Invalid allotment date' });
+    }
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: 'Invalid bus ID' });
     }
 
     const result = await buses.deleteOne({
-      _id: new ObjectId(req.params.id)
+      _id: new ObjectId(req.params.id),
+      allotment_date: allotmentDate
     });
     if (!result.deletedCount) {
       return res.status(404).json({ error: 'Bus not found' });
@@ -539,7 +596,8 @@ app.get('/database', auth, admin, asyncRoute(async (req, res) => {
       id: bus._id.toString(),
       number: bus.number,
       route: bus.route,
-      timing: bus.timing,
+      shift: bus.shift === 'second' ? 'second' : 'first',
+      allotment_date: bus.allotment_date,
       updated_at: bus.updated_at
     }))
   });
@@ -563,12 +621,29 @@ async function start() {
     const database = client.db(MONGODB_DB);
     users = database.collection('users');
     buses = database.collection('buses');
+    settings = database.collection('settings');
 
+    await buses.updateMany(
+      { allotment_date: { $exists: false } },
+      { $set: { allotment_date: todayISO() } }
+    );
+    await buses.updateMany(
+      { shift: { $exists: false } },
+      { $set: { shift: 'first' } }
+    );
+    await settings.updateOne(
+      { _id: 'allotment_dates' },
+      { $setOnInsert: { first: todayISO(), second: todayISO() } },
+      { upsert: true }
+    );
     await Promise.all([
       users.createIndex({ email: 1 }, { unique: true }),
       users.createIndex({ firebase_uid: 1 }, { unique: true, sparse: true }),
-      buses.createIndex({ number: 1 }, { unique: true })
+      buses.createIndex({ allotment_date: 1, number: 1 }, { unique: true })
     ]);
+    await buses.dropIndex('number_1').catch(error => {
+      if (error.codeName !== 'IndexNotFound') throw error;
+    });
 
     await users.updateMany(
       { email_verified: { $exists: false } },
