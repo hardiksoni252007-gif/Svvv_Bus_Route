@@ -1,11 +1,7 @@
 import 'dotenv/config';
-import { createHash, randomBytes } from 'node:crypto';
 import express from 'express';
 import { MongoClient, ObjectId } from 'mongodb';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { OAuth2Client } from 'google-auth-library';
-import nodemailer from 'nodemailer';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -14,22 +10,15 @@ const __dirname = path.dirname(__filename);
 
 const {
   PORT = 3000,
-  JWT_SECRET,
   ADMIN_EMAIL,
-  ADMIN_PASSWORD,
   MONGODB_URI,
   MONGODB_DB = 'bus_routes',
-  SMTP_HOST,
-  SMTP_PORT = '465',
-  SMTP_SECURE = 'true',
-  SMTP_USER,
-  SMTP_PASSWORD,
-  SMTP_PASS,
-  EMAIL_FROM,
-  APP_URL,
-  GOOGLE_CLIENT_ID
+  FIREBASE_API_KEY,
+  FIREBASE_AUTH_DOMAIN,
+  FIREBASE_PROJECT_ID,
+  FIREBASE_APP_ID,
+  FIREBASE_MESSAGING_SENDER_ID
 } = process.env;
-const smtpPassword = SMTP_PASSWORD || SMTP_PASS;
 
 const EMAIL_LOCAL_PART =
   /^[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i;
@@ -57,16 +46,8 @@ function isValidEmail(email) {
   );
 }
 
-if (
-  !JWT_SECRET ||
-  JWT_SECRET.length < 16 ||
-  !ADMIN_EMAIL ||
-  !ADMIN_PASSWORD ||
-  ADMIN_PASSWORD.length < 8
-) {
-  console.error(
-    'Set JWT_SECRET (16+ chars), ADMIN_EMAIL and ADMIN_PASSWORD (8+ chars)'
-  );
+if (!ADMIN_EMAIL) {
+  console.error('Set ADMIN_EMAIL');
   process.exit(1);
 }
 
@@ -75,84 +56,38 @@ if (!MONGODB_URI) {
   process.exit(1);
 }
 
-const smtpPort = Number(SMTP_PORT);
+const firebaseConfig = {
+  apiKey: FIREBASE_API_KEY,
+  authDomain: FIREBASE_AUTH_DOMAIN || `${FIREBASE_PROJECT_ID}.firebaseapp.com`,
+  projectId: FIREBASE_PROJECT_ID,
+  appId: FIREBASE_APP_ID,
+  messagingSenderId: FIREBASE_MESSAGING_SENDER_ID
+};
 if (
-  !SMTP_HOST ||
-  !SMTP_USER ||
-  !smtpPassword ||
-  !Number.isInteger(smtpPort) ||
-  smtpPort < 1 ||
-  smtpPort > 65535
+  !firebaseConfig.apiKey ||
+  !firebaseConfig.projectId ||
+  !firebaseConfig.appId ||
+  !firebaseConfig.messagingSenderId
 ) {
   console.error(
-    'Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and a valid SMTP_PORT'
+    'Set FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_APP_ID, and FIREBASE_MESSAGING_SENDER_ID'
   );
-  process.exit(1);
-}
-
-if (!GOOGLE_CLIENT_ID) {
-  console.error('Set GOOGLE_CLIENT_ID for Google sign-in');
-  process.exit(1);
-}
-
-let appOrigin;
-try {
-  const parsedAppUrl = new URL(APP_URL || `http://localhost:${PORT}`);
-  if (!['http:', 'https:'].includes(parsedAppUrl.protocol)) {
-    throw new Error('APP_URL must use HTTP or HTTPS');
-  }
-  appOrigin = parsedAppUrl.origin;
-} catch {
-  console.error('Set APP_URL to a valid HTTP or HTTPS URL');
   process.exit(1);
 }
 
 const ADMIN = ADMIN_EMAIL.trim().toLowerCase();
-const mailer = nodemailer.createTransport({
-  host: SMTP_HOST,
-  port: smtpPort,
-  secure: SMTP_SECURE === 'true',
-  auth: {
-    user: SMTP_USER,
-    pass: smtpPassword
-  }
-});
-const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+const firebaseJwks = createRemoteJWKSet(
+  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+);
 
-function newVerificationToken() {
-  const token = randomBytes(32).toString('hex');
-  return {
-    token,
-    hash: createHash('sha256').update(token).digest('hex')
-  };
-}
-
-async function sendVerificationEmail(email, token) {
-  const link = new URL('/api/verify-email', appOrigin);
-  link.searchParams.set('token', token);
-
-  await mailer.sendMail({
-    from: EMAIL_FROM || SMTP_USER,
-    to: email,
-    subject: 'Verify your Svvv Bus Routes account',
-    text: `Verify your email address by opening this link: ${link}\n\nThis link expires in 24 hours.`,
-    html: `<p>Verify your email address to activate your Svvv Bus Routes account.</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 24 hours.</p>`
+async function verifyFirebaseIdToken(token) {
+  const { payload } = await jwtVerify(token, firebaseJwks, {
+    algorithms: ['RS256'],
+    audience: FIREBASE_PROJECT_ID,
+    issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+    requiredClaims: ['exp', 'iat', 'sub']
   });
-}
-
-async function issueVerificationEmail(user) {
-  const { token, hash } = newVerificationToken();
-  await users.updateOne(
-    { _id: user._id },
-    {
-      $set: {
-        email_verified: false,
-        verification_token_hash: hash,
-        verification_expires_at: Date.now() + 24 * 60 * 60 * 1000
-      }
-    }
-  );
-  await sendVerificationEmail(user.email, token);
+  return payload;
 }
 
 let users;
@@ -165,7 +100,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: false, limit: '1kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/api/config', (req, res) => {
-  res.json({ googleClientId: GOOGLE_CLIENT_ID });
+  res.json({ firebaseConfig });
 });
 
 const cookies = req =>
@@ -185,32 +120,27 @@ const cookies = req =>
 const asyncRoute = handler => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
 
-const auth = asyncRoute(async (req, res, next) => {
+async function userFromFirebaseToken(token) {
   let payload;
   try {
-    payload = jwt.verify(
-      cookies(req).t || '',
-      JWT_SECRET
-    );
+    payload = await verifyFirebaseIdToken(token);
   } catch {
-    return res.status(401).json({
-      error: 'Please log in'
-    });
+    return null;
   }
 
   if (
-    !payload ||
-    typeof payload !== 'object' ||
-    typeof payload.id !== 'string' ||
-    !ObjectId.isValid(payload.id)
+    typeof payload.sub !== 'string' ||
+    !payload.sub ||
+    payload.email_verified !== true
   ) {
-    return res.status(401).json({ error: 'Please log in' });
+    return null;
   }
 
-  const user = await users.findOne({
-    _id: new ObjectId(payload.id)
-  });
+  return users.findOne({ firebase_uid: payload.sub });
+}
 
+const auth = asyncRoute(async (req, res, next) => {
+  const user = await userFromFirebaseToken(cookies(req).t || '');
   if (!user) {
     return res.status(401).json({ error: 'Please log in' });
   }
@@ -258,289 +188,73 @@ const limiter = (max, key) => (req, res, next) => {
 
 setInterval(() => hits.clear(), 3600000);
 
-const loginLimit = limiter(
-  10,
-  r =>
-    'l|' +
-    r.ip +
-    '|' +
-    String((r.body || {}).email || '').toLowerCase()
-);
+const firebaseSessionLimit = limiter(30, req => 'f|' + req.ip);
 
-const signupLimit = limiter(
-  100,
-  r => 's|' + r.ip
-);
-
-const googleLoginLimit = limiter(
-  20,
-  r => 'g|' + r.ip
-);
-
-const resendVerificationLimit = limiter(
-  10,
-  r => 'v|' + r.ip
-);
-
-function setSession(res, u) {
-  const token = jwt.sign(
-    { id: u._id.toString() },
-    JWT_SECRET,
-    { expiresIn: '7d' }
-  );
-
+function setSession(res, token, expiresAt) {
   res.cookie('t', token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 7 * 864e5
+    maxAge: Math.max(0, expiresAt * 1000 - Date.now())
   });
 }
 
-/* ---------- accounts ---------- */
+/* ---------- Firebase authentication ---------- */
 
-app.post('/api/signup', signupLimit, asyncRoute(async (req, res) => {
-  const { name, email, password } = req.body || {};
-
-  const em = String(email || '')
-    .trim()
-    .toLowerCase();
-
-  const nm = String(name || '')
-    .trim()
-    .slice(0, 80);
-
-  if (!nm) {
-    return res.status(400).json({
-      error: 'Enter your name'
-    });
-  }
-
-  if (!isValidEmail(em)) {
-    return res.status(400).json({
-      error: 'Enter a valid email ID'
-    });
-  }
-
-  if (String(password || '').length < 8) {
-    return res.status(400).json({
-      error:
-        'Password must be at least 8 characters'
-    });
-  }
-
-  const u = {
-    name: nm,
-    email: em,
-    hash: bcrypt.hashSync(password, 10),
-    role: 'student',
-    email_verified: false,
-    created_at: Date.now()
-  };
-
-  try {
-    const result = await users.insertOne(u);
-    u._id = result.insertedId;
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
-        error: 'Could not create the account. Check the email or try signing in with Google.'
-      });
+app.post(
+  '/api/auth/session',
+  firebaseSessionLimit,
+  asyncRoute(async (req, res) => {
+    const idToken = String((req.body || {}).idToken || '');
+    if (!idToken) {
+      return res.status(400).json({ error: 'Firebase ID token is required' });
     }
-    throw error;
-  }
 
-  try {
-    await issueVerificationEmail(u);
-  } catch (error) {
-    console.error('Verification email delivery failed:', error.message);
-    return res.status(503).json({
-      error: 'Account created, but the verification email could not be sent. Try resending it.'
-    });
-  }
-
-  res.status(202).json({
-    email: em,
-    verificationRequired: true
-  });
-}));
-
-app.post('/api/resend-verification', resendVerificationLimit, asyncRoute(async (req, res) => {
-  const email = String((req.body || {}).email || '')
-    .trim()
-    .toLowerCase();
-
-  if (!isValidEmail(email)) {
-    return res.status(400).json({
-      error: 'Enter a valid email ID'
-    });
-  }
-
-  const user = await users.findOne({
-    email,
-    role: 'student',
-    email_verified: { $ne: true }
-  });
-
-  if (user) {
+    let decoded;
     try {
-      await issueVerificationEmail(user);
-    } catch (error) {
-      console.error('Verification email delivery failed:', error.message);
-      return res.status(503).json({
-        error: 'The verification email could not be sent. Try again later.'
+      decoded = await verifyFirebaseIdToken(idToken);
+    } catch {
+      return res.status(401).json({ error: 'Firebase sign-in could not be verified' });
+    }
+
+    const email = String(decoded.email || '').trim().toLowerCase();
+    if (
+      typeof decoded.sub !== 'string' ||
+      !decoded.sub ||
+      typeof decoded.exp !== 'number' ||
+      !isValidEmail(email)
+    ) {
+      return res.status(401).json({ error: 'Firebase account has no valid email' });
+    }
+    if (decoded.email_verified !== true) {
+      return res.status(403).json({
+        error: 'Verify your email before continuing'
       });
     }
-  }
 
-  res.status(202).json({ ok: true });
-}));
-
-app.get('/api/verify-email', (req, res) => {
-  const token = String(req.query.token || '');
-  if (!/^[a-f0-9]{64}$/i.test(token)) {
-    return res.status(400).send(
-      'This verification link is invalid or expired. Sign in to request a new one.'
-    );
-  }
-
-  res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify email</title><body><h1>Verify your email address</h1><p>Confirm this address to activate your Svvv Bus Routes account.</p><form method="post" action="/api/verify-email"><input type="hidden" name="token" value="${token}"><button type="submit">Verify email</button></form></body></html>`);
-});
-
-app.post('/api/verify-email', asyncRoute(async (req, res) => {
-  const token = String((req.body || {}).token || '');
-  if (!/^[a-f0-9]{64}$/i.test(token)) {
-    return res.status(400).send(
-      'This verification link is invalid or expired. Sign in to request a new one.'
-    );
-  }
-
-  const hash = createHash('sha256').update(token).digest('hex');
-  const user = await users.findOneAndUpdate(
-    {
-      verification_token_hash: hash,
-      verification_expires_at: { $gt: Date.now() }
-    },
-    {
-      $set: { email_verified: true },
-      $unset: {
-        verification_token_hash: '',
-        verification_expires_at: ''
-      }
-    },
-    { returnDocument: 'after' }
-  );
-
-  if (!user) {
-    return res.status(400).send(
-      'This verification link is invalid or expired. Sign in to request a new one.'
-    );
-  }
-
-  setSession(res, user);
-  res.redirect('/');
-}));
-
-app.post('/api/auth/google', googleLoginLimit, asyncRoute(async (req, res) => {
-  const credential = String((req.body || {}).credential || '');
-  if (!credential) {
-    return res.status(400).json({ error: 'Google credential is required' });
-  }
-
-  let payload;
-  try {
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: GOOGLE_CLIENT_ID
-    });
-    payload = ticket.getPayload();
-  } catch {
-    return res.status(401).json({ error: 'Google sign-in could not be verified' });
-  }
-
-  if (
-    !payload ||
-    !payload.email ||
-    payload.email_verified !== true ||
-    !payload.sub ||
-    !isValidEmail(payload.email)
-  ) {
-    return res.status(401).json({
-      error: 'Use a Google account with a verified email address'
-    });
-  }
-
-  const email = payload.email.trim().toLowerCase();
-  const existingUser = await users.findOne({ email });
-
-  if (existingUser?.role === 'admin') {
-    return res.status(403).json({
-      error: 'Use the admin email and password to log in'
-    });
-  }
-
-  const user = await users.findOneAndUpdate(
-    { email },
-    {
-      $set: { email_verified: true },
-      $unset: {
-        verification_token_hash: '',
-        verification_expires_at: ''
+    const suppliedName = String(
+      (req.body || {}).name || decoded.name || email.split('@')[0]
+    ).trim().slice(0, 80);
+    const user = await users.findOneAndUpdate(
+      { email },
+      {
+        $set: {
+          name: suppliedName || email.split('@')[0],
+          email_verified: true,
+          auth_provider: 'firebase',
+          firebase_uid: decoded.sub,
+          role: email === ADMIN ? 'admin' : 'student',
+          last_login_at: Date.now()
+        },
+        $setOnInsert: { created_at: Date.now() }
       },
-      $setOnInsert: {
-        name: String(payload.name || email.split('@')[0]).trim().slice(0, 80),
-        email,
-        role: 'student',
-        auth_provider: 'google',
-        created_at: Date.now()
-      }
-    },
-    { upsert: true, returnDocument: 'after' }
-  );
+      { upsert: true, returnDocument: 'after' }
+    );
 
-  setSession(res, user);
-  res.json(pub(user));
-}));
-
-app.post('/api/login', loginLimit, asyncRoute(async (req, res) => {
-  const { email, password } = req.body || {};
-  const em = String(email || '')
-    .trim()
-    .toLowerCase();
-
-  if (!isValidEmail(em)) {
-    return res.status(400).json({
-      error: 'Enter a valid email ID'
-    });
-  }
-
-  const u = await users.findOne({
-    email: em
-  });
-
-  if (
-    !u ||
-    typeof u.hash !== 'string' ||
-    !bcrypt.compareSync(
-      String(password || ''),
-      u.hash
-    )
-  ) {
-    return res.status(401).json({
-      error: 'Wrong email or password'
-    });
-  }
-
-  if (u.role !== 'admin' && u.email_verified !== true) {
-    return res.status(403).json({
-      error: 'Verify your email before logging in'
-    });
-  }
-
-  setSession(res, u);
-
-  res.json(pub(u));
-}));
+    setSession(res, idToken, decoded.exp);
+    res.json(pub(user));
+  })
+);
 
 app.post('/api/logout', (req, res) => {
   res.clearCookie('t');
@@ -548,29 +262,7 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/me', asyncRoute(async (req, res) => {
-  let payload;
-  try {
-    payload = jwt.verify(
-      cookies(req).t || '',
-      JWT_SECRET
-    );
-  } catch {
-    return res.json(null);
-  }
-
-  if (
-    !payload ||
-    typeof payload !== 'object' ||
-    typeof payload.id !== 'string' ||
-    !ObjectId.isValid(payload.id)
-  ) {
-    return res.json(null);
-  }
-
-  const user = await users.findOne({
-    _id: new ObjectId(payload.id)
-  });
-
+  const user = await userFromFirebaseToken(cookies(req).t || '');
   res.json(user ? pub(user) : null);
 }));
 
@@ -806,18 +498,17 @@ async function start() {
 
     await Promise.all([
       users.createIndex({ email: 1 }, { unique: true }),
+      users.createIndex({ firebase_uid: 1 }, { unique: true, sparse: true }),
       buses.createIndex({ number: 1 }, { unique: true })
     ]);
 
     await users.updateOne(
       { email: ADMIN },
       {
-        $set: {
-          hash: bcrypt.hashSync(ADMIN_PASSWORD, 10),
-          role: 'admin'
-        },
+        $set: { role: 'admin' },
         $setOnInsert: {
           name: 'Admin',
+          email: ADMIN,
           created_at: Date.now()
         }
       },

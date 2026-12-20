@@ -31,7 +31,6 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 .pending{color:var(--mut);font-size:.9rem;min-height:1.2em;margin-top:8px}
 .pending:before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--bd);border-right-color:var(--pri);border-radius:50%;vertical-align:-2px;animation:spin .7s linear infinite}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0 12px;color:var(--mut);font-size:.82rem}.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--bd)}
-.google-button{display:flex;justify-content:center;width:100%;min-width:0;max-width:100%;min-height:40px;overflow:hidden;border-radius:11px}.google-button iframe{max-width:100%;border-radius:11px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;padding:22px 24px;flex-wrap:wrap;border-radius:18px;color:#f5fbfc;background:linear-gradient(120deg,#102d43,#155579 70%,#1b7180);box-shadow:var(--shadow)}
 .top .mut{color:#c4d8df}
 .top .live{background:#5ce0b6}
@@ -49,16 +48,18 @@ button:disabled{opacity:.55;cursor:not-allowed}.full{width:100%;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:12px 10px;text-align:left;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}tr:last-child td{border-bottom:0}td{white-space:nowrap}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{padding:8px}.auth-view .card{padding:clamp(10px,2.2dvh,18px)}.auth-view h1{font-size:clamp(1.25rem,5.5vw,1.65rem);margin-bottom:2px}.auth-view p{font-size:.82rem;line-height:1.25;margin:3px 0}.auth-view label{margin:clamp(4px,1dvh,8px) 0 2px;font-size:.82rem}.auth-view input{padding:clamp(6px,1.4dvh,10px) 11px;font-size:.9rem}.auth-view .err{min-height:1em;margin-top:3px;font-size:.8rem}.auth-view .full{margin-top:6px;padding:8px 12px}.auth-view .auth-divider{margin:9px 0 7px}.auth-view .google-button{min-height:40px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.bno{flex:0 0 66px;min-width:66px}.edit{width:100%;min-width:0}.edit input{flex-basis:100%;min-width:0}.edit button{flex:1}td,th{padding:10px 8px}}
-@media(max-height:600px) and (max-width:600px){.wrap.auth-view{padding:4px}.auth-view .card{padding:8px 14px}.auth-view h1{font-size:1.2rem}.auth-view label{margin:3px 0 1px}.auth-view input{padding:5px 10px}.auth-view .full{margin-top:4px;padding:6px 10px}.auth-view .auth-divider{margin:3px 0}.auth-view .google-button{min-height:28px}}
+@media(max-width:600px){.wrap{padding:24px 14px 40px}.wrap.auth-view{padding:8px}.auth-view .card{padding:clamp(10px,2.2dvh,18px)}.auth-view h1{font-size:clamp(1.25rem,5.5vw,1.65rem);margin-bottom:2px}.auth-view p{font-size:.82rem;line-height:1.25;margin:3px 0}.auth-view label{margin:clamp(4px,1dvh,8px) 0 2px;font-size:.82rem}.auth-view input{padding:clamp(6px,1.4dvh,10px) 11px;font-size:.9rem}.auth-view .err{min-height:1em;margin-top:3px;font-size:.8rem}.auth-view .full{margin-top:6px;padding:8px 12px}.auth-view .auth-divider{margin:9px 0 7px}.card{padding:20px;border-radius:16px}.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.top button{font-size:.86rem;padding:9px 11px}.row{align-items:flex-start}.bno{flex:0 0 66px;min-width:66px}.edit{width:100%;min-width:0}.edit input{flex-basis:100%;min-width:0}.edit button{flex:1}td,th{padding:10px 8px}}
+@media(max-height:600px) and (max-width:600px){.wrap.auth-view{padding:4px}.auth-view .card{padding:8px 14px}.auth-view h1{font-size:1.2rem}.auth-view label{margin:3px 0 1px}.auth-view input{padding:5px 10px}.auth-view .full{margin-top:4px;padding:6px 10px}.auth-view .auth-divider{margin:3px 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
 <script>
 const $ = id => document.getElementById(id), app = $('app');
-let me = null, buses = [], students = [], preview = false, es = null, googleScriptLoad = null;
+let me = null, buses = [], students = [], preview = false, es = null, firebaseAuthPromise = null, firebaseTokenListener = false;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(p, m = 'GET', b) {
   const r = await fetch(p, { method: m, headers: b ? { 'Content-Type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined });
@@ -66,58 +67,107 @@ async function api(p, m = 'GET', b) {
   if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'), { status: r.status });
   return d;
 }
-function loadGoogleIdentity() {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  if (!googleScriptLoad) {
-    googleScriptLoad = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error('Google sign-in is unavailable'));
-      document.head.appendChild(script);
+function getFirebaseAuth() {
+  if (!firebaseAuthPromise) {
+    firebaseAuthPromise = api('/api/config').then(({ firebaseConfig }) => {
+      if (!window.firebase?.apps) {
+        throw new Error('Firebase Authentication could not be loaded');
+      }
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      const auth = firebase.auth();
+      if (!firebaseTokenListener) {
+        firebaseTokenListener = true;
+        auth.onIdTokenChanged(user => {
+          if (!user?.emailVerified) {
+            api('/api/logout', 'POST').catch(error =>
+              console.error('Could not clear the app session:', error.message)
+            );
+            return;
+          }
+          user.getIdToken().then(idToken =>
+            api('/api/auth/session', 'POST', {
+              idToken,
+              name: user.displayName || ''
+            })
+          ).catch(error =>
+            console.error('Could not refresh the app session:', error.message)
+          );
+        });
+      }
+      return new Promise(resolve => {
+        let initialized = false;
+        let unsubscribe = () => {};
+        unsubscribe = auth.onAuthStateChanged(() => {
+          initialized = true;
+          unsubscribe();
+          resolve(auth);
+        });
+        if (initialized) unsubscribe();
+      });
     });
   }
-  return googleScriptLoad;
+  return firebaseAuthPromise;
 }
-async function setupGoogleButton(signup) {
-  const mount = $('google-button');
-  if (!mount) return;
-  try {
-    const { googleClientId } = await api('/api/config');
-    await loadGoogleIdentity();
-    window.google.accounts.id.initialize({
-      client_id: googleClientId,
-      callback: async response => {
-        try {
-          await api('/api/auth/google', 'POST', { credential: response.credential });
-          boot();
-        } catch (e) {
-          $('er').textContent = e.message;
-        }
-      }
-    });
-    window.google.accounts.id.renderButton(mount, {
-      theme: 'outline',
-      size: 'large',
-      text: signup ? 'signup_with' : 'signin_with',
-      shape: 'rectangular',
-      logo_alignment: 'center',
-      width: Math.min(380, Math.floor(mount.getBoundingClientRect().width))
-    });
-  } catch (e) {
+async function establishSession(user) {
+  const idToken = await user.getIdToken(true);
+  await api('/api/auth/session', 'POST', {
+    idToken,
+    name: user.displayName || ''
+  });
+}
+function setupGoogleButton() {
+  $('google-button').onclick = async () => {
+    const button = $('google-button');
     const status = $('google-status');
-    if (status) status.textContent = e.message;
+    button.disabled = true;
+    try {
+      const auth = await getFirebaseAuth();
+      const provider = new firebase.auth.GoogleAuthProvider();
+      const result = await auth.signInWithPopup(provider);
+      await establishSession(result.user);
+      await boot();
+    } catch (e) {
+      if (status) status.textContent = e.message;
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
   }
 }
 async function boot() {
   if (es) { es.close(); es = null; }
   try { me = await api('/api/me'); } catch { me = null; }
+  let auth;
+  try {
+    auth = await getFirebaseAuth();
+  } catch (e) {
+    if (!me) return authView('signup', e.message);
+    console.error('Firebase session refresh is unavailable:', e.message);
+  }
+  if (!me) {
+    const currentUser = auth?.currentUser;
+    if (currentUser && !currentUser.emailVerified) {
+      return verificationView(currentUser.email || '');
+    }
+    if (currentUser) {
+      try {
+        await establishSession(currentUser);
+        me = await api('/api/me');
+      } catch (e) {
+        return authView('signup', e.message);
+      }
+    }
+  }
   if (!me) return authView();
   dash();
 }
-async function logout() { try { await api('/api/logout', 'POST'); } catch {} preview = false; boot(); }
+async function logout() {
+  const auth = await getFirebaseAuth();
+  await auth.signOut();
+  await api('/api/logout', 'POST');
+  preview = false;
+  me = null;
+  authView('login');
+}
 
 /* Create account / log in */
 function authView(mode = 'signup', err = '') {
@@ -131,75 +181,104 @@ function authView(mode = 'signup', err = '') {
   <label for="pw">Password (min 8 characters)</label><input id="pw" type="password" autocomplete="${s ? 'new' : 'current'}-password">
   <div class="err" id="er">${esc(err)}</div>
   <button class="full" id="go">${s ? 'Create account' : 'Log in'}</button>
-  <div class="auth-divider">OR</div><div class="google-button" id="google-button"></div>
+  <div class="auth-divider">OR</div><button class="sec full" id="google-button" type="button">Continue with Google</button>
   <div class="mut" id="google-status" role="status"></div>
   <button class="sec full" id="sw">${s ? 'I already have an account' : 'Create a new account'}</button></div>`;
-  setupGoogleButton(s);
+  setupGoogleButton();
   $('go').onclick = async () => {
     if (!$('em').reportValidity()) return;
+    const email = $('em').value.trim();
+    const password = $('pw').value;
+    const auth = await getFirebaseAuth().catch(e => {
+      $('er').textContent = e.message;
+      return null;
+    });
+    if (!auth) return;
     if (s) {
-      const email = $('em').value;
-      const details = {
-        name: $('nm').value,
-        email,
-        password: $('pw').value
-      };
-      verificationView(email, 'Sending verification email...', false, true);
       try {
-        await api('/api/signup', 'POST', details);
-        setVerificationStatus('Verification email sent. Check your inbox and spam folder.', 'notice');
+        const name = $('nm').value.trim();
+        if (!name) {
+          $('er').textContent = 'Enter your name';
+          return;
+        }
+        if (password.length < 8) {
+          $('er').textContent = 'Password must be at least 8 characters';
+          return;
+        }
+        const result = await auth.createUserWithEmailAndPassword(email, password);
+        await result.user.updateProfile({ displayName: name });
+        await result.user.sendEmailVerification({
+          url: window.location.origin
+        });
+        verificationView(email, 'Verification email sent. Check your inbox and spam folder.');
       } catch (e) {
-        const message = e.status === 409
-          ? 'We could not create a new account. If you have one, log in or request a verification email.'
-          : e.message;
-        setVerificationStatus(message, 'err');
+        $('er').textContent = e.message;
       }
       return;
     }
 
     try {
-      await api('/api/login', 'POST', { email: $('em').value, password: $('pw').value });
-      boot();
-    } catch (e) {
-      if (e.status === 403) {
-        return verificationView($('em').value, e.message);
+      const result = await auth.signInWithEmailAndPassword(email, password);
+      if (!result.user.emailVerified) {
+        return verificationView(email, 'Verify your email before logging in.');
       }
+      await establishSession(result.user);
+      await boot();
+    } catch (e) {
       $('er').textContent = e.message;
     }
   };
   $('sw').onclick = () => authView(s ? 'login' : 'signup');
 }
-function verificationView(email, message = '', sent = false, pending = false) {
+function verificationView(email, message = '') {
   app.classList.add('auth-view');
   app.innerHTML = `<div class="card"><h1>Verify your email</h1>
-    <p class="mut">If your account needs email verification, request a link below. Links expire in 24 hours.</p>
-    <div class="${pending ? 'pending' : sent ? 'notice' : 'err'}" id="er">${esc(message)}</div>
+    <p class="mut">Check your inbox, then confirm below. You can resend the link if needed.</p>
+    <div class="err" id="er">${esc(message)}</div>
     <label for="verify-email">Email ID</label><input id="verify-email" type="email" autocomplete="email" maxlength="254" value="${esc(email)}" required>
-    <button class="full" id="resend" ${pending ? 'disabled' : ''}>Resend verification email</button>
+    <button class="full" id="check-verification">I've verified my email</button>
+    <button class="sec full" id="resend">Resend verification email</button>
     <button class="sec full" id="back-login">Back to log in</button></div>`;
-  $('resend').onclick = async () => {
-    const input = $('verify-email');
-    if (!input.reportValidity()) return;
-    $('resend').disabled = true;
-    setVerificationStatus('Sending verification email...', 'pending');
+  $('check-verification').onclick = async () => {
+    const button = $('check-verification');
+    button.disabled = true;
     try {
-      await api('/api/resend-verification', 'POST', { email: input.value });
-      setVerificationStatus('If an unverified account exists for this email, a verification link has been sent.', 'notice');
+      const auth = await getFirebaseAuth();
+      const user = auth.currentUser;
+      if (!user || user.email?.toLowerCase() !== $('verify-email').value.trim().toLowerCase()) {
+        throw new Error('Log in with this email and password after verifying it.');
+      }
+      await user.reload();
+      if (!user.emailVerified) {
+        throw new Error('The email is not verified yet. Check your inbox and spam folder.');
+      }
+      await establishSession(user);
+      await boot();
     } catch (e) {
-      setVerificationStatus(e.message, 'err');
+      $('er').textContent = e.message;
     } finally {
-      $('resend').disabled = false;
+      if (button.isConnected) button.disabled = false;
+    }
+  };
+  $('resend').onclick = async () => {
+    const button = $('resend');
+    button.disabled = true;
+    try {
+      const auth = await getFirebaseAuth();
+      const user = auth.currentUser;
+      if (!user || user.email?.toLowerCase() !== $('verify-email').value.trim().toLowerCase()) {
+        throw new Error('Log in with this email and password before requesting a verification email.');
+      }
+      await user.sendEmailVerification({ url: window.location.origin });
+      $('er').className = 'notice';
+      $('er').textContent = 'Verification email sent. Check your inbox and spam folder.';
+    } catch (e) {
+      $('er').textContent = e.message;
+    } finally {
+      if (button.isConnected) button.disabled = false;
     }
   };
   $('back-login').onclick = () => authView('login');
-}
-function setVerificationStatus(message, type) {
-  const status = $('er');
-  if (!status) return;
-  status.className = type;
-  status.textContent = message;
-  const resend = $('resend');
-  if (resend) resend.disabled = type === 'pending';
 }
 
 /* Dashboard */
