@@ -67,6 +67,11 @@ async function api(p, m = 'GET', b) {
   if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'), { status: r.status });
   return d;
 }
+function authErrorMessage(error) {
+  if (error.code === 'auth/email-already-in-use') return 'Email is already in use.';
+  if (error.code === 'auth/invalid-email') return 'Email is invalid.';
+  return error.message;
+}
 function getFirebaseAuth() {
   if (!firebaseAuthPromise) {
     firebaseAuthPromise = api('/api/config').then(({ firebaseConfig }) => {
@@ -115,6 +120,10 @@ async function establishSession(user) {
     name: user.displayName || ''
   });
 }
+async function savePendingAccount(user, name = user.displayName || '') {
+  const idToken = await user.getIdToken(true);
+  await api('/api/auth/pending', 'POST', { idToken, name });
+}
 function setupGoogleButton() {
   $('google-button').onclick = async () => {
     const button = $('google-button');
@@ -127,7 +136,7 @@ function setupGoogleButton() {
       await establishSession(result.user);
       await boot();
     } catch (e) {
-      if (status) status.textContent = e.message;
+      if (status) status.textContent = authErrorMessage(e);
     } finally {
       if (button.isConnected) button.disabled = false;
     }
@@ -145,10 +154,20 @@ async function boot() {
   }
   if (!me) {
     const currentUser = auth?.currentUser;
-    if (currentUser && !currentUser.emailVerified) {
-      return verificationView(currentUser.email || '');
-    }
     if (currentUser) {
+      try {
+        await currentUser.reload();
+      } catch (e) {
+        return authView('signup', e.message);
+      }
+      if (!currentUser.emailVerified) {
+        try {
+          await savePendingAccount(currentUser);
+        } catch (e) {
+          return verificationView(currentUser.email || '', e.message);
+        }
+        return verificationView(currentUser.email || '');
+      }
       try {
         await establishSession(currentUser);
         me = await api('/api/me');
@@ -186,46 +205,58 @@ function authView(mode = 'signup', err = '') {
   <button class="sec full" id="sw">${s ? 'I already have an account' : 'Create a new account'}</button></div>`;
   setupGoogleButton();
   $('go').onclick = async () => {
-    if (!$('em').reportValidity()) return;
+    const button = $('go');
+    const status = $('er');
+    const switchButton = $('sw');
+    const googleButton = $('google-button');
+    if (button.disabled) return;
+    if (!$('em').value.trim() || !$('em').validity.valid) {
+      status.textContent = 'Email is invalid.';
+      return;
+    }
     const email = $('em').value.trim();
     const password = $('pw').value;
-    const auth = await getFirebaseAuth().catch(e => {
-      $('er').textContent = e.message;
-      return null;
-    });
-    if (!auth) return;
+    const name = s ? $('nm').value.trim() : '';
     if (s) {
-      try {
-        const name = $('nm').value.trim();
-        if (!name) {
-          $('er').textContent = 'Enter your name';
-          return;
-        }
-        if (password.length < 8) {
-          $('er').textContent = 'Password must be at least 8 characters';
-          return;
-        }
+      if (!name) {
+        status.textContent = 'Enter your name';
+        return;
+      }
+      if (password.length < 8) {
+        status.textContent = 'Password must be at least 8 characters';
+        return;
+      }
+    }
+
+    button.disabled = true;
+    switchButton.disabled = true;
+    googleButton.disabled = true;
+    try {
+      const auth = await getFirebaseAuth();
+      if (s) {
         const result = await auth.createUserWithEmailAndPassword(email, password);
         await result.user.updateProfile({ displayName: name });
+        await savePendingAccount(result.user, name);
         await result.user.sendEmailVerification({
           url: window.location.origin
         });
         verificationView(email, 'Verification email sent. Check your inbox and spam folder.');
-      } catch (e) {
-        $('er').textContent = e.message;
+      } else {
+        const result = await auth.signInWithEmailAndPassword(email, password);
+        if (!result.user.emailVerified) {
+          await savePendingAccount(result.user);
+          verificationView(email, 'Verify your email before logging in.');
+          return;
+        }
+        await establishSession(result.user);
+        await boot();
       }
-      return;
-    }
-
-    try {
-      const result = await auth.signInWithEmailAndPassword(email, password);
-      if (!result.user.emailVerified) {
-        return verificationView(email, 'Verify your email before logging in.');
-      }
-      await establishSession(result.user);
-      await boot();
     } catch (e) {
-      $('er').textContent = e.message;
+      if (status.isConnected) status.textContent = authErrorMessage(e);
+    } finally {
+      if (button.isConnected) button.disabled = false;
+      if (switchButton.isConnected) switchButton.disabled = false;
+      if (googleButton.isConnected) googleButton.disabled = false;
     }
   };
   $('sw').onclick = () => authView(s ? 'login' : 'signup');

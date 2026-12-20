@@ -189,6 +189,7 @@ const limiter = (max, key) => (req, res, next) => {
 setInterval(() => hits.clear(), 3600000);
 
 const firebaseSessionLimit = limiter(30, req => 'f|' + req.ip);
+const firebasePendingLimit = limiter(30, req => 'p|' + req.ip);
 
 function setSession(res, token, expiresAt) {
   res.cookie('t', token, {
@@ -200,6 +201,58 @@ function setSession(res, token, expiresAt) {
 }
 
 /* ---------- Firebase authentication ---------- */
+
+app.post(
+  '/api/auth/pending',
+  firebasePendingLimit,
+  asyncRoute(async (req, res) => {
+    const idToken = String((req.body || {}).idToken || '');
+    if (!idToken) {
+      return res.status(400).json({ error: 'Firebase ID token is required' });
+    }
+
+    let decoded;
+    try {
+      decoded = await verifyFirebaseIdToken(idToken);
+    } catch {
+      return res.status(401).json({ error: 'Firebase sign-in could not be verified' });
+    }
+
+    const email = String(decoded.email || '').trim().toLowerCase();
+    if (
+      typeof decoded.sub !== 'string' ||
+      !decoded.sub ||
+      !isValidEmail(email)
+    ) {
+      return res.status(401).json({ error: 'Firebase account has no valid email' });
+    }
+    if (decoded.email_verified !== false) {
+      return res.status(409).json({
+        error: 'This account is already verified. Log in to continue.'
+      });
+    }
+
+    const name = String(
+      (req.body || {}).name || decoded.name || email.split('@')[0]
+    ).trim().slice(0, 80);
+    await users.updateOne(
+      { email },
+      {
+        $set: {
+          name: name || email.split('@')[0],
+          email_verified: false,
+          auth_provider: 'firebase',
+          firebase_uid: decoded.sub,
+          role: email === ADMIN ? 'admin' : 'student'
+        },
+        $setOnInsert: { created_at: Date.now() }
+      },
+      { upsert: true }
+    );
+
+    res.status(202).json({ email, verificationRequired: true });
+  })
+);
 
 app.post(
   '/api/auth/session',
@@ -442,7 +495,10 @@ app.get(
   admin,
   asyncRoute(async (req, res) => {
     const rows = await users
-      .find({ role: 'student' }, { projection: { name: 1, email: 1 } })
+      .find(
+        { role: 'student', email_verified: true },
+        { projection: { name: 1, email: 1 } }
+      )
       .sort({ created_at: -1 })
       .toArray();
 
@@ -456,7 +512,18 @@ app.get(
 
 app.get('/database', auth, admin, asyncRoute(async (req, res) => {
   const [userRows, busRows] = await Promise.all([
-    users.find({}, { projection: { name: 1, email: 1, role: 1, created_at: 1 } }).toArray(),
+    users.find(
+      {},
+      {
+        projection: {
+          name: 1,
+          email: 1,
+          role: 1,
+          email_verified: 1,
+          created_at: 1
+        }
+      }
+    ).toArray(),
     buses.find({}).toArray()
   ]);
   res.json({
@@ -465,6 +532,7 @@ app.get('/database', auth, admin, asyncRoute(async (req, res) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      email_verified: user.email_verified === true,
       created_at: user.created_at
     })),
     buses: busRows.map(bus => ({
@@ -502,6 +570,10 @@ async function start() {
       buses.createIndex({ number: 1 }, { unique: true })
     ]);
 
+    await users.updateMany(
+      { email_verified: { $exists: false } },
+      { $set: { email_verified: false } }
+    );
     await users.updateOne(
       { email: ADMIN },
       {
@@ -509,6 +581,7 @@ async function start() {
         $setOnInsert: {
           name: 'Admin',
           email: ADMIN,
+          email_verified: false,
           created_at: Date.now()
         }
       },

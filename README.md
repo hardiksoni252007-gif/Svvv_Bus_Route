@@ -1,14 +1,14 @@
 # College Bus Routes (final)
 
 Students can sign up with Firebase email/password or Google Authentication to view bus routes. MongoDB stores user profiles and roles; Firebase handles sign-in and email verification. Only ONE admin exists (ADMIN_EMAIL). The admin edits routes daily; students see changes live.
-MongoDB stores student accounts in the `users` collection and routes in `buses`; the admin dashboard lists all student names and emails.
+MongoDB stores student accounts in the `users` collection and routes in `buses`. New accounts are saved with `email_verified: false` and cannot access the app until Firebase verifies their email; verified sessions update the record to `true`. The admin dashboard lists verified students.
 The app requires Node.js 20.19 or newer.
 
 ## Firebase setup
 1. Create a Firebase project and register a Web app.
 2. In Authentication, enable Email/Password and Google sign-in providers.
 3. Add your local and deployed app hostnames under Authentication > Settings > Authorized domains.
-4. In Project settings, copy the Web app config values and generate a service-account private key for the server.
+4. In Project settings, copy the Web app config values.
 5. Configure Firebase's email verification template and sender in the Firebase console.
 
 ## Run locally
