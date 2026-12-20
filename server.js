@@ -108,8 +108,13 @@ async function verifyFirebaseIdToken(token) {
 }
 
 let users;
-let buses;
+let firstShiftBuses;
+let secondShiftBuses;
+let routePresets;
 let settings;
+
+const busesForShift = shift => shift === 'second' ? secondShiftBuses : firstShiftBuses;
+const normalizeRouteName = name => name.trim().toLowerCase();
 
 const app = express();
 
@@ -379,6 +384,47 @@ setInterval(
 
 /* ---------- buses ---------- */
 
+app.get(
+  '/api/route-presets',
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const rows = await routePresets.find({}).sort({ name: 1 }).toArray();
+    res.json(rows.map(route => ({
+      id: route._id.toString(),
+      name: route.name
+    })));
+  })
+);
+
+app.post(
+  '/api/route-presets',
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    if (!name || name.length > 200) {
+      return res.status(400).json({ error: 'Route name is required and must be 200 characters or fewer' });
+    }
+
+    try {
+      await routePresets.insertOne({
+        name,
+        normalized_name: normalizeRouteName(name),
+        created_at: Date.now()
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        return res.status(409).json({ error: 'That route name already exists' });
+      }
+      throw error;
+    }
+
+    push();
+    res.json({ ok: true });
+  })
+);
+
 app.get('/api/allotment-dates', auth, asyncRoute(async (req, res) => {
   const document = await settings.findOne({ _id: 'allotment_dates' });
   res.json({
@@ -397,6 +443,28 @@ app.put(
       return res.status(400).json({ error: 'A valid shift and date are required' });
     }
 
+    const collection = busesForShift(shift);
+    const currentSettings = await settings.findOne({ _id: 'allotment_dates' });
+    const currentDate = isValidDate(currentSettings?.[shift])
+      ? currentSettings[shift]
+      : todayISO();
+
+    if (currentDate !== date) {
+      const currentBuses = await collection.find({ allotment_date: currentDate }).toArray();
+      for (const bus of currentBuses) {
+        const { _id, ...copy } = bus;
+        try {
+          await collection.updateOne(
+            { allotment_date: date, number: bus.number },
+            { $setOnInsert: { ...copy, allotment_date: date } },
+            { upsert: true }
+          );
+        } catch (error) {
+          if (error.code !== 11000) throw error;
+        }
+      }
+    }
+
     await settings.updateOne(
       { _id: 'allotment_dates' },
       { $set: { [shift]: date } },
@@ -413,9 +481,14 @@ app.get('/api/buses', auth, asyncRoute(async (req, res) => {
   if (!isValidDate(allotmentDate) || (shift && !['first', 'second'].includes(shift))) {
     return res.status(400).json({ error: 'Invalid allotment date' });
   }
-  const query = { allotment_date: allotmentDate };
-  if (shift) query.shift = shift;
-  const rows = await buses.find(query).toArray();
+  const shifts = shift ? [shift] : ['first', 'second'];
+  const rowsByShift = await Promise.all(shifts.map(async busShift => ({
+    shift: busShift,
+    buses: await busesForShift(busShift).find({ allotment_date: allotmentDate }).toArray()
+  })));
+  const rows = rowsByShift.flatMap(({ shift: busShift, buses: shiftRows }) =>
+    shiftRows.map(bus => ({ ...bus, shift: busShift }))
+  );
   rows.sort((a, b) =>
     a.number.localeCompare(
       b.number,
@@ -428,6 +501,7 @@ app.get('/api/buses', auth, asyncRoute(async (req, res) => {
     id: bus._id.toString(),
     number: bus.number,
     route: bus.route,
+    details: bus.details || '',
     shift: bus.shift === 'second' ? 'second' : 'first',
     allotment_date: bus.allotment_date,
     updated_at: bus.updated_at
@@ -437,10 +511,13 @@ app.get('/api/buses', auth, asyncRoute(async (req, res) => {
 const clean = b => ({
   number: String(
     b.number || ''
-  ).trim().slice(0, 20),
+  ).trim(),
   route: String(
     b.route || ''
   ).trim().slice(0, 200),
+  details: String(
+    b.details || ''
+  ).trim(),
   allotment_date: isValidDate(b.allotment_date) ? b.allotment_date : '',
   shift: b.shift === 'second' ? 'second' : b.shift === 'first' || !b.shift ? 'first' : ''
 });
@@ -452,14 +529,27 @@ app.post(
   asyncRoute(async (req, res) => {
     const b = clean(req.body || {});
 
-    if (!b.number || !b.route || !b.shift || !b.allotment_date) {
+    if (!/^[0-9]{1,2}$/.test(b.number)) {
+      return res.status(400).json({ error: 'Bus number must contain 1-2 digits only' });
+    }
+    if (b.details.length > 200) {
+      return res.status(400).json({ error: 'Additional details must be 200 characters or fewer' });
+    }
+    if (!b.route || !b.shift || !b.allotment_date) {
       return res.status(400).json({
         error: 'Bus number, route, allotment date, and a valid shift are required'
       });
     }
+    const route = await routePresets.findOne({
+      normalized_name: normalizeRouteName(b.route)
+    });
+    if (!route) {
+      return res.status(400).json({ error: 'Choose a predefined route name' });
+    }
+    b.route = route.name;
 
     try {
-      await buses.insertOne({
+      await busesForShift(b.shift).insertOne({
         ...b,
         updated_at: Date.now()
       });
@@ -482,25 +572,59 @@ app.put(
   auth,
   admin,
   asyncRoute(async (req, res) => {
-    const b = clean(req.body || {});
+    const body = req.body || {};
+    const b = clean(body);
+    const sourceShift = body.current_shift;
 
-    if (!b.number || !b.route || !b.shift || !b.allotment_date) {
+    if (!/^[0-9]{1,2}$/.test(b.number)) {
+      return res.status(400).json({ error: 'Bus number must contain 1-2 digits only' });
+    }
+    if (b.details.length > 200) {
+      return res.status(400).json({ error: 'Additional details must be 200 characters or fewer' });
+    }
+    if (!b.route || !b.shift || !b.allotment_date ||
+        (sourceShift && !['first', 'second'].includes(sourceShift))) {
       return res.status(400).json({
         error: 'Bus number, route, allotment date, and a valid shift are required'
       });
     }
+    const route = await routePresets.findOne({
+      normalized_name: normalizeRouteName(b.route)
+    });
+    if (!route) {
+      return res.status(400).json({ error: 'Choose a predefined route name' });
+    }
+    b.route = route.name;
 
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: 'Invalid bus ID' });
     }
 
     try {
-      const result = await buses.updateOne(
-        { _id: new ObjectId(req.params.id) },
-        { $set: { ...b, updated_at: Date.now() } }
-      );
-      if (!result.matchedCount) {
+      const id = new ObjectId(req.params.id);
+      let source = sourceShift ? busesForShift(sourceShift) : null;
+      if (!source) {
+        source = await firstShiftBuses.findOne({ _id: id })
+          ? firstShiftBuses
+          : secondShiftBuses;
+      }
+      const target = busesForShift(b.shift);
+      const current = await source.findOne({ _id: id });
+      if (!current) {
         return res.status(404).json({ error: 'Bus not found' });
+      }
+      if (source === target) {
+        await source.updateOne(
+          { _id: id },
+          { $set: { ...b, updated_at: Date.now() } }
+        );
+      } else {
+        await target.replaceOne(
+          { _id: id },
+          { ...current, ...b, updated_at: Date.now() },
+          { upsert: true }
+        );
+        await source.deleteOne({ _id: id });
       }
     } catch (error) {
       if (error.code === 11000) {
@@ -523,14 +647,15 @@ app.delete(
   admin,
   asyncRoute(async (req, res) => {
     const allotmentDate = req.query.date;
-    if (!isValidDate(allotmentDate)) {
-      return res.status(400).json({ error: 'Invalid allotment date' });
+    const shift = req.query.shift;
+    if (!isValidDate(allotmentDate) || !['first', 'second'].includes(shift)) {
+      return res.status(400).json({ error: 'Invalid allotment date or shift' });
     }
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: 'Invalid bus ID' });
     }
 
-    const result = await buses.deleteOne({
+    const result = await busesForShift(shift).deleteOne({
       _id: new ObjectId(req.params.id),
       allotment_date: allotmentDate
     });
@@ -581,7 +706,10 @@ app.get('/database', auth, admin, asyncRoute(async (req, res) => {
         }
       }
     ).toArray(),
-    buses.find({}).toArray()
+    Promise.all([
+      firstShiftBuses.find({}).toArray(),
+      secondShiftBuses.find({}).toArray()
+    ]).then(groups => groups.flat())
   ]);
   res.json({
     users: userRows.map(user => ({
@@ -596,6 +724,7 @@ app.get('/database', auth, admin, asyncRoute(async (req, res) => {
       id: bus._id.toString(),
       number: bus.number,
       route: bus.route,
+      details: bus.details || '',
       shift: bus.shift === 'second' ? 'second' : 'first',
       allotment_date: bus.allotment_date,
       updated_at: bus.updated_at
@@ -620,14 +749,17 @@ async function start() {
     await client.connect();
     const database = client.db(MONGODB_DB);
     users = database.collection('users');
-    buses = database.collection('buses');
+    const legacyBuses = database.collection('buses');
+    firstShiftBuses = database.collection('first_shift_buses');
+    secondShiftBuses = database.collection('second_shift_buses');
+    routePresets = database.collection('route_presets');
     settings = database.collection('settings');
 
-    await buses.updateMany(
+    await legacyBuses.updateMany(
       { allotment_date: { $exists: false } },
       { $set: { allotment_date: todayISO() } }
     );
-    await buses.updateMany(
+    await legacyBuses.updateMany(
       { shift: { $exists: false } },
       { $set: { shift: 'first' } }
     );
@@ -639,11 +771,62 @@ async function start() {
     await Promise.all([
       users.createIndex({ email: 1 }, { unique: true }),
       users.createIndex({ firebase_uid: 1 }, { unique: true, sparse: true }),
-      buses.createIndex({ allotment_date: 1, number: 1 }, { unique: true })
+      firstShiftBuses.createIndex({ allotment_date: 1, number: 1 }, { unique: true }),
+      secondShiftBuses.createIndex({ allotment_date: 1, number: 1 }, { unique: true }),
+      routePresets.createIndex({ normalized_name: 1 }, { unique: true })
     ]);
-    await buses.dropIndex('number_1').catch(error => {
-      if (error.codeName !== 'IndexNotFound') throw error;
-    });
+
+    if (!await settings.findOne({ _id: 'bus_shift_collection_migration_v1' })) {
+      const legacyRows = await legacyBuses.find({}).toArray();
+      const firstRows = legacyRows.filter(bus => bus.shift !== 'second');
+      const secondRows = legacyRows.filter(bus => bus.shift === 'second');
+      const copyRows = async (collection, rows) => {
+        if (!rows.length) return;
+        await collection.bulkWrite(rows.map(bus => ({
+          replaceOne: {
+            filter: { _id: bus._id },
+            replacement: bus,
+            upsert: true
+          }
+        })));
+      };
+      await Promise.all([
+        copyRows(firstShiftBuses, firstRows),
+        copyRows(secondShiftBuses, secondRows)
+      ]);
+      await settings.insertOne({
+        _id: 'bus_shift_collection_migration_v1',
+        migrated_at: Date.now()
+      });
+    }
+
+    if (!await settings.findOne({ _id: 'route_presets_migration_v1' })) {
+      const assignments = await Promise.all([
+        firstShiftBuses.find({}, { projection: { route: 1 } }).toArray(),
+        secondShiftBuses.find({}, { projection: { route: 1 } }).toArray()
+      ]);
+      const names = new Map();
+      assignments.flat().forEach(({ route }) => {
+        const name = String(route || '').trim().slice(0, 200);
+        const normalizedName = normalizeRouteName(name);
+        if (name && !names.has(normalizedName)) names.set(normalizedName, name);
+      });
+      if (names.size) {
+        await routePresets.bulkWrite([...names].map(([normalizedName, name]) => ({
+          updateOne: {
+            filter: { normalized_name: normalizedName },
+            update: {
+              $setOnInsert: { name, normalized_name: normalizedName, created_at: Date.now() }
+            },
+            upsert: true
+          }
+        })));
+      }
+      await settings.insertOne({
+        _id: 'route_presets_migration_v1',
+        migrated_at: Date.now()
+      });
+    }
 
     await users.updateMany(
       { email_verified: { $exists: false } },
