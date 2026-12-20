@@ -23,11 +23,13 @@ const {
   SMTP_PORT = '465',
   SMTP_SECURE = 'true',
   SMTP_USER,
+  SMTP_PASSWORD,
   SMTP_PASS,
   EMAIL_FROM,
   APP_URL,
   GOOGLE_CLIENT_ID
 } = process.env;
+const smtpPassword = SMTP_PASSWORD || SMTP_PASS;
 
 const EMAIL_LOCAL_PART =
   /^[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i;
@@ -77,7 +79,7 @@ const smtpPort = Number(SMTP_PORT);
 if (
   !SMTP_HOST ||
   !SMTP_USER ||
-  !SMTP_PASS ||
+  !smtpPassword ||
   !Number.isInteger(smtpPort) ||
   smtpPort < 1 ||
   smtpPort > 65535
@@ -112,7 +114,7 @@ const mailer = nodemailer.createTransport({
   secure: SMTP_SECURE === 'true',
   auth: {
     user: SMTP_USER,
-    pass: SMTP_PASS
+    pass: smtpPassword
   }
 });
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
